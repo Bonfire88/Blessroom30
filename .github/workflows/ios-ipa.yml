@@ -1,0 +1,33 @@
+name: Build Blessroom IPA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'dist/**'
+      - 'ios/**'
+      - 'tests/**'
+      - '.github/workflows/ios-ipa.yml'
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate scheduling rules
+        run: node --test tests/*.test.cjs
+      - name: Build unsigned arm64 IPA
+        run: bash ios/build-ipa.sh
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Blessroom-unsigned-IPA
+          path: |
+            ios/build/Blessroom-unsigned.ipa
+            ios/build/Blessroom-unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 14

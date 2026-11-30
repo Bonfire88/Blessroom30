@@ -1,0 +1,6 @@
+ios/build/
+ios/Ritm/web/
+ios/**/*.xcuserstate
+ios/**/xcuserdata/
+.DS_Store
+*.ipa
