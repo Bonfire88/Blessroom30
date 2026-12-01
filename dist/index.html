@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#21160f">
   <meta name="description" content="Blessroom — уютное расписание на семь дней. Твои занятия, тёплый свет и немного зимнего волшебства.">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -22,13 +22,13 @@
     <header class="masthead">
       <div class="brand" aria-label="Blessroom"><img src="./icon.svg" width="36" height="36" alt="">Blessroom<span class="brand-spark" aria-hidden="true">✦</span></div>
       
-      <span class="save-status" id="save-status"><span></span>На этом устройстве</span>
+      
       <div class="winter-trim" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </header>
     <main>
       <section class="intro" aria-label="Даты недели"><p id="week-range"></p></section>
       <section class="schedule-section" aria-label="Расписание на семь дней">
-        <div class="board-top"><div class="board-title"><span class="small-sun" aria-hidden="true">✦</span><h2>Расписание</h2><span class="lesson-count" id="lesson-count">0 занятий</span></div></div>
+        <div class="board-top"><div class="board-title"><span class="small-sun" aria-hidden="true">✦</span><h2>Расписание</h2></div></div>
         <div class="schedule-frame"><div class="schedule-scroll" id="schedule-scroll" tabindex="0" aria-label="Расписание на семь дней"><div class="week-grid" id="week-grid"></div></div><div class="scroll-edge" aria-hidden="true"></div></div>
         
       </section>
@@ -38,13 +38,13 @@
   <dialog id="editor" class="editor" aria-labelledby="editor-title">
     <form id="lesson-form" novalidate>
       <div class="sheet-handle" aria-hidden="true"></div>
-      <div class="editor-heading"><div><p class="eyebrow" id="editor-day"></p><h2 id="editor-title">Новое занятие</h2></div><button class="close-button" type="button" id="close-editor" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
+      <div class="editor-heading"><div><p class="eyebrow" id="editor-day"></p><h2 id="editor-title" tabindex="-1">Новое занятие</h2></div><button class="close-button" type="button" id="close-editor" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
       <label class="field-label" for="subject">Название занятия</label><input id="subject" name="subject" class="subject-input" type="text" placeholder="Например, математика" maxlength="80" autocomplete="off" required>
       <div class="time-fields"><label class="time-field" for="start"><span>Начало</span><input id="start" name="start" type="time" step="60" required></label><span class="time-divider" aria-hidden="true">—</span><label class="time-field" for="end"><span>Конец</span><input id="end" name="end" type="time" step="60" required></label></div>
-      <div class="duration-row" aria-label="Длительность занятия"><span>Длительность</span><div><button type="button" data-duration="45">45 мин</button><button type="button" data-duration="80">80 мин</button><button type="button" data-duration="90">90 мин</button></div></div>
+      <div class="duration-row" aria-label="Длительность занятия"><span>Длительность</span><div><button type="button" data-duration="45">45 мин</button><button type="button" data-duration="95">95 мин</button></div></div>
       <p class="form-error" id="form-error" role="alert"></p>
       <button class="save-button" type="submit" id="save-lesson">Добавить в расписание <span aria-hidden="true">+</span></button>
-      <p class="sheet-note">Сохранится на этом устройстве</p>
+      
     </form>
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="undo">Отменить</button></div>

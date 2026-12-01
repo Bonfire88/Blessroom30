@@ -47,6 +47,9 @@ struct ScheduleWebView: UIViewRepresentable {
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.keyboardDismissMode = .interactive
         webView.allowsBackForwardNavigationGestures = false
+        webView.pageZoom = 1
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        webView.scrollView.bounces = false
 
         guard let index = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "web") else {
             assertionFailure("Web assets missing. Run node ios/prepare-web.mjs before building.")
