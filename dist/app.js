@@ -7,7 +7,7 @@
   const $=id=>document.getElementById(id);
   const grid=$('week-grid'),scroller=$('schedule-scroll'),editor=$('editor'),form=$('lesson-form');
   const subject=$('subject'),start=$('start'),end=$('end'),error=$('form-error');
-  let lessons=[],storageAvailable=true,editing=null,selectedDay=0,opener=null,undoItem=null,toastTimer,hold=null,suppressClickUntil=0,lastDate='';
+  let lessons=[],storageAvailable=true,editing=null,selectedDay=0,opener=null,undoItem=null,toastTimer,hold=null,suppressClickUntil=0,lastDate='',menuMode='edit';
   try{lessons=read(window.ritmNative?window.ritmNative.getSchedule():localStorage.getItem(KEY));}catch{storageAvailable=false;}
   let hour=76;
   function weekDates(){const today=new Date();const monday=new Date(today.getFullYear(),today.getMonth(),today.getDate()-((today.getDay()+6)%7));return Array.from({length:7},(_,i)=>new Date(monday.getFullYear(),monday.getMonth(),monday.getDate()+i));}
@@ -33,12 +33,12 @@
       const items=lessons.filter(item=>item.day===day).sort((a,b)=>a.start-b.start);
       for(const item of items){
         const size=(item.end-item.start)/60*hour;
-        const card=element('button',`lesson${size<24?' tiny':size<45?' compact':''}`);card.type='button';card.dataset.id=item.id;card.dataset.tone=tone(item.name);card.style.top=`${(item.start-range.start)/60*hour+2}px`;card.style.height=`${Math.max(6,size-4)}px`;card.style.minHeight='0';card.setAttribute('aria-label',`${item.name}, ${time(item.start)}–${time(item.end)}. Нажми для изменения. Удерживай для удаления.`);
+        const card=element('button',`lesson${size<24?' tiny':size<45?' compact':''}`);card.type='button';card.dataset.id=item.id;card.dataset.tone=tone(item.name);card.style.top=`${(item.start-range.start)/60*hour+2}px`;card.style.height=`${Math.max(6,size-4)}px`;card.style.minHeight='0';card.setAttribute('aria-label',`${item.name}, ${time(item.start)}–${time(item.end)}. Нажми для изменения. Удерживай для меню действий.`);
         card.append(element('span','lesson-time',`${time(item.start)} — ${time(item.end)}`),element('span','lesson-name',item.name));
         card.addEventListener('click',event=>{event.stopPropagation();if(Date.now()<suppressClickUntil)return;openEditor(day,item.start,item,card);});
-        card.addEventListener('pointerdown',event=>{if(event.button!==0)return;cancelHold();hold={card,item,x:event.clientX,y:event.clientY,pointer:event.pointerId,timer:setTimeout(()=>removeLesson(item),650)};card.classList.add('holding');});
+        card.addEventListener('pointerdown',event=>{if(event.button!==0)return;cancelHold();hold={card,item,x:event.clientX,y:event.clientY,pointer:event.pointerId,timer:setTimeout(()=>openActions(item,card),650)};card.classList.add('holding');});
         card.addEventListener('contextmenu',event=>event.preventDefault());
-        card.addEventListener('keydown',event=>{if(event.key==='Delete'||event.key==='Backspace'){event.preventDefault();removeLesson(item);}});
+        card.addEventListener('keydown',event=>{if(event.key==='Delete'||event.key==='Backspace'){event.preventDefault();openActions(item,card);}});
         track.append(card);
       }
       grid.append(track);
@@ -51,8 +51,8 @@
   document.addEventListener('pointerup',cancelHold);document.addEventListener('pointercancel',cancelHold);scroller.addEventListener('scroll',cancelHold,{passive:true});document.addEventListener('visibilitychange',()=>{cancelHold();if(!document.hidden)updateNow();});window.addEventListener('blur',cancelHold);
   function removeLesson(item){cancelHold();suppressClickUntil=Date.now()+700;undoItem=item;persist(lessons.filter(lesson=>lesson.id!==item.id));render();navigator.vibrate?.(25);showToast('Ячейка очищена',true);const track=grid.querySelector(`.day-track[data-day="${item.day}"]`);track?.focus({preventScroll:true});}
   function openEditor(day,minute,item,source){
-    cancelHold();opener=source;editing=item?.id??null;selectedDay=day;error.textContent='';subject.removeAttribute('aria-invalid');start.removeAttribute('aria-invalid');end.removeAttribute('aria-invalid');
-    $('editor-day').textContent=fullDays[day];$('editor-title').textContent=item?'Твоё занятие':'Новое занятие';$('save-lesson').firstChild.textContent=item?'Сохранить изменения ':'Добавить в расписание ';
+    cancelHold();setMode('edit');opener=source;editing=item?.id??null;selectedDay=day;error.textContent='';subject.removeAttribute('aria-invalid');start.removeAttribute('aria-invalid');end.removeAttribute('aria-invalid');
+    $('editor-day').textContent=fullDays[day];$('editor-title').textContent=item?'Твоё занятие':'Новое занятие';$('save-lesson').firstChild.textContent=item?'Сохранить изменения':'Добавить в расписание ';$('save-lesson').lastElementChild.hidden=Boolean(item);
     subject.value=item?.name??'';start.value=time(item?.start??minute);
     const next=lessons.filter(l=>l.day===day&&l.start>minute).sort((a,b)=>a.start-b.start)[0];
     end.value=time(item?.end??Math.min(minute+95,next?.start??1439,1439));
@@ -60,6 +60,21 @@
     // Keep the time controls visible on phones instead of opening the keyboard immediately.
     if(matchMedia('(max-width:600px)').matches)$('editor-title').focus({preventScroll:true});else subject.focus();
   }
+  function setMode(mode){menuMode=mode;$('lesson-fields').hidden=mode!=='edit';$('lesson-actions').hidden=mode==='edit';$('action-list').hidden=mode==='move';$('move-days').hidden=mode!=='move';$('action-error').textContent='';}
+  function currentLesson(){return lessons.find(item=>item.id===editing);}
+  function openActions(item,source){
+    suppressClickUntil=Date.now()+700;openEditor(item.day,item.start,item,source);setMode('actions');
+    $('editor-title').textContent=item.name;$('editor-day').textContent=`${fullDays[item.day]} · ${time(item.start)}–${time(item.end)}`;
+    $('editor-title').focus({preventScroll:true});navigator.vibrate?.(15);
+  }
+  $('action-edit').addEventListener('click',()=>{const item=currentLesson();if(!item){closeEditor();return;}setMode('edit');$('editor-title').textContent='Твоё занятие';$('editor-day').textContent=fullDays[item.day];$('editor-title').focus({preventScroll:true});});
+  $('action-delete').addEventListener('click',()=>{const item=currentLesson();if(item)removeLesson(item);closeEditor();});
+  $('action-move').addEventListener('click',()=>{
+    const item=currentLesson();if(!item){closeEditor();return;}
+    setMode('move');$('editor-title').textContent='Перенести занятие';$('move-days').replaceChildren();
+    fullDays.forEach((name,day)=>{const button=element('button','move-day',name);button.type='button';button.disabled=day===item.day;
+      button.addEventListener('click',()=>{const current=currentLesson();if(!current){closeEditor();return;}const moved={...current,day};const problem=validate(moved,lessons);if(problem){$('action-error').textContent=problem;return;}persist(lessons.map(l=>l.id===moved.id?moved:l));selectedDay=day;render();closeEditor();showToast(`Перенесено: ${fullDays[day].toLowerCase()}`);});$('move-days').append(button);});
+  });
   let closing=false,drag=null;
   function closeEditor(){
     if(closing||!editor.open)return;closing=true;
@@ -67,8 +82,8 @@
     editor.animate([{transform:editor.style.transform||'translateY(0)',opacity:1},{transform:'translateY(100%)',opacity:0}],{duration,easing:'cubic-bezier(.4,0,1,1)'}).finished.catch(()=>{}).then(()=>{editor.close();editor.style.transform='';closing=false;});
   }
   editor.addEventListener('cancel',event=>{event.preventDefault();closeEditor();});
-  const handle=document.querySelector('.sheet-handle');
-  handle.addEventListener('pointerdown',event=>{if(closing||event.button!==0)return;drag={id:event.pointerId,y:event.clientY,t:performance.now(),distance:0};handle.setPointerCapture(event.pointerId);editor.classList.add('dragging');event.preventDefault();});
+  const handle=editor;
+  handle.addEventListener('pointerdown',event=>{if(closing||event.button!==0||event.target.closest('button,input,label,select,textarea')||!event.target.closest('.sheet-top')&&event.clientY>editor.getBoundingClientRect().top+28)return;drag={id:event.pointerId,y:event.clientY,t:performance.now(),distance:0};handle.setPointerCapture(event.pointerId);editor.classList.add('dragging');event.preventDefault();});
   handle.addEventListener('pointermove',event=>{if(!drag||drag.id!==event.pointerId)return;drag.distance=Math.max(0,event.clientY-drag.y);editor.style.transform=`translateY(${drag.distance}px)`;});
   function endDrag(event){if(!drag||drag.id!==event.pointerId)return;const d=drag;drag=null;editor.classList.remove('dragging');if(event.type!=='pointercancel'&&(d.distance>60||(d.distance>12&&d.distance/(performance.now()-d.t)>.45))){closeEditor();}else{editor.animate([{transform:editor.style.transform||'translateY(0)'},{transform:'translateY(0)'}],{duration:140,easing:'ease-out'});editor.style.transform='';}}
   handle.addEventListener('pointerup',endDrag);handle.addEventListener('pointercancel',endDrag);
@@ -80,7 +95,7 @@
   document.querySelectorAll('[data-duration]').forEach(button=>button.addEventListener('click',()=>{const minute=toMinutes(start.value);if(!Number.isFinite(minute))return;end.value=time(Math.min(1439,minute+Number(button.dataset.duration)));error.textContent='';updateDuration();}));
   start.addEventListener('change',()=>{error.textContent='';if(toMinutes(end.value)<=toMinutes(start.value))end.value=time(Math.min(1439,toMinutes(start.value)+95));updateDuration();});end.addEventListener('input',()=>{error.textContent='';updateDuration();});subject.addEventListener('input',()=>{error.textContent='';subject.removeAttribute('aria-invalid');});
   form.addEventListener('submit',event=>{
-    event.preventDefault();const item={id:editing??newId(),day:selectedDay,name:subject.value.trim(),start:toMinutes(start.value),end:toMinutes(end.value)};
+    event.preventDefault();if(menuMode!=='edit')return;const item={id:editing??newId(),day:selectedDay,name:subject.value.trim(),start:toMinutes(start.value),end:toMinutes(end.value)};
     const problem=validate(item,lessons);if(problem){error.textContent=problem;const field=!item.name?subject:!Number.isFinite(item.start)?start:end;field.setAttribute('aria-invalid','true');field.focus();return;}
     const existing=Boolean(editing);persist([...lessons.filter(l=>l.id!==item.id),item]);editing=item.id;render();closeEditor();if(storageAvailable)showToast(existing?'Изменения сохранены':'Занятие добавлено');
   });

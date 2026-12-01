@@ -37,14 +37,26 @@
   </div>
   <dialog id="editor" class="editor" aria-labelledby="editor-title">
     <form id="lesson-form" novalidate>
-      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-top"><div class="sheet-handle" aria-hidden="true"></div>
       <div class="editor-heading"><div><p class="eyebrow" id="editor-day"></p><h2 id="editor-title" tabindex="-1">Новое занятие</h2></div><button class="close-button" type="button" id="close-editor" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
+      </div>
+      <div id="lesson-actions" hidden>
+        <div id="action-list" class="action-list">
+          <button type="button" id="action-edit">Редактировать</button>
+          <button type="button" id="action-move">Перенести на другой день</button>
+          <button type="button" id="action-delete" class="delete-action">Удалить</button>
+        </div>
+        <div id="move-days" class="move-days" hidden></div>
+        <p id="action-error" class="form-error" role="alert"></p>
+      </div>
+      <div id="lesson-fields">
       <label class="field-label" for="subject">Название занятия</label><input id="subject" name="subject" class="subject-input" type="text" placeholder="Например, математика" maxlength="80" autocomplete="off" required>
       <div class="time-fields"><label class="time-field" for="start"><span>Начало</span><input id="start" name="start" type="time" step="60" required></label><span class="time-divider" aria-hidden="true">—</span><label class="time-field" for="end"><span>Конец</span><input id="end" name="end" type="time" step="60" required></label></div>
       <div class="duration-row" aria-label="Длительность занятия"><span>Длительность</span><div><button type="button" data-duration="45">45 мин</button><button type="button" data-duration="95">95 мин</button></div></div>
       <p class="form-error" id="form-error" role="alert"></p>
       <button class="save-button" type="submit" id="save-lesson">Добавить в расписание <span aria-hidden="true">+</span></button>
       
+      </div>
     </form>
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="undo">Отменить</button></div>
