@@ -48,3 +48,33 @@ body:before{content:'';position:fixed;inset:0;pointer-events:none;background-ima
 @media(max-width:760px){.intro{display:flex;align-items:flex-end}.intro-copy{display:block}.intro .eyebrow{margin-bottom:12px;grid-column:auto}.intro h1{font-size:35px}.week-caption{margin:0;grid-row:auto;grid-column:auto}.week-caption p{font-size:14px}.caption-label{font-size:9px;letter-spacing:.8px}}
 @media(max-width:500px){.app-shell{padding:0 17px}.masthead{height:68px}.brand{font-size:23px}.intro{display:block;padding:26px 0 22px}.intro .eyebrow{font-size:10px;letter-spacing:1.4px;margin-bottom:11px}.intro h1{font-size:34px;line-height:1.1;letter-spacing:-1.2px}.week-caption{margin-top:17px;gap:8px}.week-caption>div{display:flex;align-items:center;gap:9px}.week-caption p{margin:0;font-size:13px}.caption-label{font-size:9px;letter-spacing:.6px}.calendar-icon{width:30px;height:30px}.calendar-icon svg{width:16px}.board-top{padding-top:16px;padding-bottom:16px}.winter-trim i{width:4px;height:4px}.schedule-scroll{max-height:calc(100svh - 160px);min-height:350px}.schedule-section{border-radius:2px}.page-footer{font-size:10px;padding:20px 0 26px}.editor{border-radius:8px 8px 0 0}}
 @media(max-width:360px){.app-shell{padding:0 12px}.caption-label{font-size:8px}.week-caption p{font-size:12px}}
+
+/* The complete week occupies the available screen in both orientations. */
+html,body{height:100%;overflow:hidden}
+.app-shell{height:100dvh;max-height:100dvh;display:flex;flex-direction:column;padding:0 24px max(8px,env(safe-area-inset-bottom));min-height:0}
+.masthead{height:58px;min-height:58px;flex-shrink:0}
+main{display:flex;flex-direction:column;flex:1;min-height:0;padding-bottom:4px}
+.intro{display:block;padding:14px 0;flex-shrink:0}
+#week-range{margin:0;font-size:14px;color:#e6d4b5}
+.schedule-section{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+.board-top{padding:10px 14px;flex-shrink:0}
+.board-title h2{font-size:16px}
+.schedule-frame{flex:1;min-height:0}
+.schedule-scroll{height:100%;max-height:none;min-height:0;overflow:hidden;scrollbar-width:none}
+.week-grid{width:100%;min-width:0;height:100%;grid-template-columns:48px repeat(7,minmax(0,1fr));grid-template-rows:62px minmax(0,1fr)}
+.corner,.day-header{height:62px;min-width:0;position:relative;top:auto;left:auto}
+.day-header{gap:5px}
+.day-track,.time-axis{min-width:0;max-height:100%}
+.scroll-edge{display:none}
+.lesson{max-width:calc(100% - 8px);left:4px;right:4px;padding:7px 5px;gap:4px}
+.lesson-name{font-size:13px;line-height:1.2;-webkit-line-clamp:4}
+.lesson-time{font-size:10px}
+@media(max-width:600px){
+.app-shell{padding:0 9px max(6px,env(safe-area-inset-bottom))}
+.masthead{height:52px;min-height:52px}.brand{font-size:21px}.brand img{width:27px;height:27px}.save-status{font-size:9px}
+.intro{padding:12px 2px}#week-range{font-size:13px}
+.board-top{padding:8px 10px}.board-title h2{font-size:14px}.lesson-count{font-size:10px;padding:3px 6px}.small-sun{font-size:16px}
+.week-grid{grid-template-columns:30px repeat(7,minmax(0,1fr));grid-template-rows:46px minmax(0,1fr)}
+.corner,.day-header{height:46px}.corner svg{width:13px}.day-header{flex-direction:column;gap:2px;padding:3px 0}.day-name{font-size:10px;line-height:12px}.day-number{font-size:13px;width:23px;height:23px;line-height:21px}.time-label{font-size:8px;letter-spacing:-.5px}
+.lesson{left:2px;right:2px;max-width:calc(100% - 4px);border-left-width:2px;padding:4px 2px;gap:0}.lesson-time{display:none}.lesson-name,.lesson.compact .lesson-name{font-size:10px;font-weight:500;line-height:1.2;-webkit-line-clamp:5}.lesson.compact{padding:3px 2px;gap:0}.lesson.tiny{padding:0 1px}.lesson.tiny .lesson-name{font-size:9px}
+}

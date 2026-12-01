@@ -9,7 +9,7 @@
   const subject=$('subject'),start=$('start'),end=$('end'),error=$('form-error');
   let lessons=[],storageAvailable=true,editing=null,selectedDay=0,opener=null,undoItem=null,toastTimer,hold=null,suppressClickUntil=0,lastDate='';
   try{lessons=read(window.ritmNative?window.ritmNative.getSchedule():localStorage.getItem(KEY));}catch{storageAvailable=false;}
-  const hour=76;
+  let hour=76;
   function weekDates(){const today=new Date();const monday=new Date(today.getFullYear(),today.getMonth(),today.getDate()-((today.getDay()+6)%7));return Array.from({length:7},(_,i)=>new Date(monday.getFullYear(),monday.getMonth(),monday.getDate()+i));}
   function dateLabel(date,month=true){return date.toLocaleDateString('ru-RU',month?{day:'numeric',month:'long'}:{day:'numeric'});}
   function countLabel(n){const mod=n%100;return `${n} ${mod>=11&&mod<=14?'занятий':n%10===1?'занятие':n%10>=2&&n%10<=4?'занятия':'занятий'}`;}
@@ -24,7 +24,7 @@
     const first=dates[0],last=dates[6];
     $('week-range').textContent=`${dateLabel(first,first.getMonth()!==last.getMonth())} — ${dateLabel(last)}`;
     $('lesson-count').textContent=countLabel(lessons.length);
-    const range=bounds(lessons),height=(range.end-range.start)/60*hour;
+    const range=bounds(lessons); const headerHeight=innerWidth<=600?46:62; const height=Math.max(120,scroller.clientHeight-headerHeight); hour=height*60/(range.end-range.start);
     grid.style.setProperty('--track-height',`${height}px`);grid.style.setProperty('--hour',`${hour}px`);grid.replaceChildren();
     const corner=element('div','corner');corner.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>';grid.append(corner);
     dates.forEach((date,i)=>{const head=element('div',`day-header${i===todayIndex?' today':''}${i>=5?' weekend':''}`);head.append(element('span','day-name',shortDays[i]),element('span','day-number',date.getDate()));head.setAttribute('aria-label',`${fullDays[i]}, ${dateLabel(date)}${i===todayIndex?', сегодня':''}`);grid.append(head);});
@@ -36,7 +36,7 @@
       const items=lessons.filter(item=>item.day===day).sort((a,b)=>a.start-b.start);
       for(const item of items){
         const size=(item.end-item.start)/60*hour;
-        const card=element('button',`lesson${size<44?' tiny':size<70?' compact':''}`);card.type='button';card.dataset.id=item.id;card.dataset.tone=tone(item.name);card.style.top=`${(item.start-range.start)/60*hour+2}px`;card.style.height=`${Math.max(6,size-4)}px`;card.style.minHeight='0';card.setAttribute('aria-label',`${item.name}, ${time(item.start)}–${time(item.end)}. Нажми для изменения. Удерживай для удаления.`);
+        const card=element('button',`lesson${size<24?' tiny':size<45?' compact':''}`);card.type='button';card.dataset.id=item.id;card.dataset.tone=tone(item.name);card.style.top=`${(item.start-range.start)/60*hour+2}px`;card.style.height=`${Math.max(6,size-4)}px`;card.style.minHeight='0';card.setAttribute('aria-label',`${item.name}, ${time(item.start)}–${time(item.end)}. Нажми для изменения. Удерживай для удаления.`);
         card.append(element('span','lesson-time',`${time(item.start)} — ${time(item.end)}`),element('span','lesson-name',item.name));
         card.addEventListener('click',event=>{event.stopPropagation();if(Date.now()<suppressClickUntil)return;openEditor(day,item.start,item,card);});
         card.addEventListener('pointerdown',event=>{if(event.button!==0)return;cancelHold();hold={card,item,x:event.clientX,y:event.clientY,pointer:event.pointerId,timer:setTimeout(()=>removeLesson(item),650)};card.classList.add('holding');});
@@ -44,8 +44,6 @@
         card.addEventListener('keydown',event=>{if(event.key==='Delete'||event.key==='Backspace'){event.preventDefault();removeLesson(item);}});
         track.append(card);
       }
-      if(!lessons.length&&day===0){const invite=element('div','empty-invite');invite.innerHTML='<span class="invite-plus">+</span><strong>Здесь начинается<br>твоя неделя</strong><small>Коснись любого<br>времени в сетке</small>';track.append(invite);}
-      if(!items.length&&day===6){const free=element('div','free-day');free.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M23 20c-4 2-9 0-10-4s0-7 3-9a10 10 0 1 0 11 12l-4 1Z"/></svg>Время для себя';track.append(free);}
       grid.append(track);
     }
     updateNow();scroller.scrollTop=scrollTop;scroller.scrollLeft=scrollLeft;
@@ -82,5 +80,6 @@
   $('undo').addEventListener('click',()=>{if(!undoItem)return;const problem=validate(undoItem,lessons);if(problem){showToast('Не удалось вернуть: это время уже занято.');return;}const id=undoItem.id;persist([...lessons,undoItem]);undoItem=null;render();$('toast').classList.remove('visible');clearTimeout(toastTimer);grid.querySelector(`.lesson[data-id="${id}"]`)?.focus({preventScroll:true});});
   window.addEventListener('storage',event=>{if(event.key!==KEY)return;lessons=read(event.newValue);undoItem=null;render();showToast('Расписание обновлено в другой вкладке');});
   status();render();setInterval(updateNow,30000);
+  let fitFrame; new ResizeObserver(()=>{cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(()=>{if(!editor.open)render();});}).observe(scroller);
   if(!window.ritmNative&&'serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 })();

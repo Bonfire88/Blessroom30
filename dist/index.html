@@ -21,21 +21,18 @@
   <div class="app-shell">
     <header class="masthead">
       <div class="brand" aria-label="Blessroom"><img src="./icon.svg" width="36" height="36" alt="">Blessroom<span class="brand-spark" aria-hidden="true">✦</span></div>
-      <span class="masthead-note">Твоя тёплая неделя</span>
+      
       <span class="save-status" id="save-status"><span></span>На этом устройстве</span>
       <div class="winter-trim" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </header>
     <main>
-      <section class="intro" aria-labelledby="page-title">
-        <div class="intro-copy"><p class="eyebrow"><span aria-hidden="true">✧</span> УЧЁБА В СВОЁМ ТЕМПЕ</p><h1 id="page-title">Твоя неделя<span class="title-period">.</span></h1></div>
-        <div class="week-caption"><span class="calendar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="5" width="16" height="16" rx="1"/><path d="M8 3v4m8-4v4M4 11h16m-11 4h2m2 0h2"/></svg></span><div><span class="caption-label">ТЕКУЩАЯ НЕДЕЛЯ</span><p id="week-range"></p></div></div>
-      </section>
+      <section class="intro" aria-label="Даты недели"><p id="week-range"></p></section>
       <section class="schedule-section" aria-label="Расписание на семь дней">
-        <div class="board-top"><div class="board-title"><span class="small-sun" aria-hidden="true">✦</span><h2>Расписание</h2><span class="lesson-count" id="lesson-count">0 занятий</span></div><p class="board-instruction"><span class="tap-icon" aria-hidden="true">+</span>Коснись свободного времени — добавь занятие</p></div>
-        <div class="schedule-frame"><div class="schedule-scroll" id="schedule-scroll" tabindex="0" aria-label="Недельная сетка. Прокрутите в сторону, чтобы увидеть остальные дни."><div class="week-grid" id="week-grid"></div></div><div class="scroll-edge" aria-hidden="true"></div></div>
-        <div class="board-bottom"><p><span class="hold-icon" aria-hidden="true"></span>Удерживай занятие, чтобы очистить ячейку</p><span class="swipe-hint">Листай дни в сторону <span aria-hidden="true">↔</span></span><span class="recurring-note">Твоя обычная неделя, без привязки к датам</span></div>
+        <div class="board-top"><div class="board-title"><span class="small-sun" aria-hidden="true">✦</span><h2>Расписание</h2><span class="lesson-count" id="lesson-count">0 занятий</span></div></div>
+        <div class="schedule-frame"><div class="schedule-scroll" id="schedule-scroll" tabindex="0" aria-label="Расписание на семь дней"><div class="week-grid" id="week-grid"></div></div><div class="scroll-edge" aria-hidden="true"></div></div>
+        
       </section>
-      <footer class="page-footer"><span>Для планов. Для пауз. Для тебя.</span><span class="footer-mark">с теплом, Blessroom <span aria-hidden="true">✦</span></span></footer>
+      
     </main>
   </div>
   <dialog id="editor" class="editor" aria-labelledby="editor-title">
