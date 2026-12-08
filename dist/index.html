@@ -23,13 +23,13 @@
       <div class="brand" aria-label="Blessroom"><img src="./icon.svg" width="36" height="36" alt="">Blessroom<span class="brand-spark" aria-hidden="true">✦</span></div>
       
       
+      <button type="button" id="toggle-layout" class="calendar-toggle layout-toggle" aria-label="Порядок: сначала время. Изменить" aria-pressed="false" title="Изменить порядок названия и времени"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5h14M5 9h10M5 16h14M5 20h10"/></svg></button>
       <button type="button" id="open-calendar" class="calendar-toggle" aria-label="Выбрать дату"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 11h16m-11 4h2m2 0h2m-6 3h2"/></svg></button>
       <div class="winter-trim" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </header>
     <main>
       <section class="intro day-navigation" aria-label="Переключение дня"><button type="button" id="previous-day" class="round-nav" aria-label="Предыдущий день"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><p id="week-range" aria-live="polite"></p><button type="button" id="next-day" class="round-nav" aria-label="Следующий день"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></section>
       <section class="schedule-section" aria-label="Расписание выбранного дня">
-        <div class="board-top"><div class="board-title"><span class="small-sun" aria-hidden="true">✦</span><h2>Расписание</h2></div></div>
         <div class="schedule-frame"><div class="schedule-scroll" id="schedule-scroll" tabindex="0" aria-label="Расписание выбранного дня"><div class="week-grid" id="week-grid"></div></div><div class="scroll-edge" aria-hidden="true"></div></div>
         
       </section>
@@ -41,7 +41,7 @@
     <div class="calendar-month-navigation"><button type="button" id="previous-month" class="round-nav" aria-label="Предыдущий месяц">‹</button><label class="sr-only" for="calendar-month">Месяц</label><select id="calendar-month"></select><label class="sr-only" for="calendar-year">Год</label><select id="calendar-year"></select><button type="button" id="next-month" class="round-nav" aria-label="Следующий месяц">›</button></div>
     <div class="calendar-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
     <div id="calendar-days" class="calendar-days" aria-label="Даты месяца"></div>
-    <button type="button" id="calendar-today" class="save-button">Сегодня</button>
+    <button type="button" id="calendar-confirm" class="save-button">Выбрать</button>
   </dialog>
   <dialog id="editor" class="editor" aria-labelledby="editor-title">
     <form id="lesson-form" novalidate>

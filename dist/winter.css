@@ -129,3 +129,10 @@ input,textarea,select{font-size:max(16px,1rem)}
 .calendar-dialog .save-button{justify-content:center;margin-top:20px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 @media(max-width:600px){.week-grid.single-day{grid-template-columns:43px minmax(0,1fr)}.day-navigation #week-range{font-size:15px}.masthead{height:58px;min-height:58px}}
+
+.layout-toggle{margin-left:auto;margin-right:8px}.layout-toggle+ .calendar-toggle{margin-left:0}
+.layout-toggle[aria-pressed="true"]{background:#79532c80;border-color:#d2a86b}
+.single-day .day-header{gap:5px}
+.single-day .today-label{font-size:13px;font-weight:400;color:#cbb08b}
+.calendar-month-navigation select{text-align:center;text-align-last:center;appearance:none;-webkit-appearance:none;padding-left:16px;padding-right:16px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='m1 1 3 3 3-3' stroke='%23bba17e' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 5px center}
+@media(max-width:600px){.single-day .today-label{font-size:13px}.layout-toggle{width:40px;height:40px;margin-right:7px}.calendar-toggle{border-radius:10px}}

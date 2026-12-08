@@ -9,7 +9,11 @@
   const subject=$('subject'),start=$('start'),end=$('end'),error=$('form-error');
   let lessons=[],storageAvailable=true,editing=null,selectedDay=0,opener=null,undoItem=null,toastTimer,hold=null,suppressClickUntil=0,lastDate='',menuMode='edit';
   try{lessons=read(window.ritmNative?window.ritmNative.getSchedule():localStorage.getItem(KEY));}catch{storageAvailable=false;}
-  let hour=76,viewDate=new Date(),calendarMonth=new Date();
+  let hour=76,viewDate=new Date(),calendarMonth=new Date(),pendingDate=new Date(),nameFirst=false;
+  try{nameFirst=(window.ritmNative?window.ritmNative.getLayout():localStorage.getItem('blessroom.layout.v1'))==='name-first';}catch{}
+  function syncLayoutButton(){$('toggle-layout').setAttribute('aria-pressed',String(nameFirst));$('toggle-layout').setAttribute('aria-label',`Порядок: сначала ${nameFirst?'название':'время'}. Изменить`);}
+  $('toggle-layout').addEventListener('click',()=>{nameFirst=!nameFirst;const value=nameFirst?'name-first':'time-first';try{if(window.ritmNative)window.ritmNative.saveLayout(value);else localStorage.setItem('blessroom.layout.v1',value);}catch{showToast('Не удалось сохранить вид карточек');}syncLayoutButton();render();showToast(nameFirst?'Сначала название':'Сначала время');});
+  syncLayoutButton();
   function dateLabel(date,month=true){return date.toLocaleDateString('ru-RU',month?{day:'numeric',month:'long'}:{day:'numeric'});}
   function persist(next){try{const json=JSON.stringify(next);if(window.ritmNative)window.ritmNative.saveSchedule(json);else localStorage.setItem(KEY,json);storageAvailable=true;}catch{storageAvailable=false;}lessons=next;if(!storageAvailable)showToast('Память недоступна. Изменения сохранятся до закрытия.');}
   function newId(){if(crypto.randomUUID)return crypto.randomUUID();const bytes=crypto.getRandomValues(new Uint8Array(16));bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;return Array.from(bytes,(b,i)=>([4,6,8,10].includes(i)?'-':'')+b.toString(16).padStart(2,'0')).join('');}
@@ -25,7 +29,7 @@
     grid.style.setProperty('--track-height',`${height}px`);grid.style.setProperty('--hour',`${hour}px`);grid.replaceChildren();
     const corner=element('div','corner');corner.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>';grid.append(corner);
     const head=element('div',`day-header${isToday?' today':''}${shownDay===6?' weekend':''}`);
-    head.append(element('span','day-name',fullDays[shownDay]),element('span','day-number',isToday?'Сегодня':String(viewDate.getDate())));head.setAttribute('aria-label',`${fullDays[shownDay]}, ${dateLabel(viewDate)}`);grid.append(head);
+    head.append(element('span','day-name',fullDays[shownDay]+(isToday?',':'')));if(isToday)head.append(element('span','today-label','сегодня'));head.setAttribute('aria-label',`${fullDays[shownDay]}, ${dateLabel(viewDate)}`);grid.append(head);
     const axis=element('div','time-axis');axis.setAttribute('aria-hidden','true');for(let minute=range.start;minute<range.end-15;minute+=60){const label=element('span','time-label',time(minute));label.style.top=`${(minute-range.start)/60*hour}px`;axis.append(label);}const lastLabel=element('span','time-label',time(range.end));lastLabel.style.top=`${height}px`;axis.append(lastLabel);grid.append(axis);
     for(const day of [shownDay]){
       const track=element('div',`day-track${isToday?' today':''}${day===6?' weekend':''}`);track.dataset.day=day;track.tabIndex=0;track.setAttribute('role','group');track.setAttribute('aria-label',`${fullDays[day]}. Нажми Enter, чтобы добавить занятие.`);
@@ -35,7 +39,7 @@
       for(const item of items){
         const size=(item.end-item.start)/60*hour;
         const card=element('button',`lesson${size<24?' tiny':size<45?' compact':''}`);card.type='button';card.dataset.id=item.id;card.dataset.tone=tone(item.name);card.style.top=`${(item.start-range.start)/60*hour+2}px`;card.style.height=`${Math.max(6,size-4)}px`;card.style.minHeight='0';card.setAttribute('aria-label',`${item.name}, ${time(item.start)}–${time(item.end)}. Нажми для изменения. Удерживай для меню действий.`);
-        card.append(element('span','lesson-time',`${time(item.start)} — ${time(item.end)}`),element('span','lesson-name',item.name));
+        const timeText=element('span','lesson-time',`${time(item.start)} — ${time(item.end)}`),nameText=element('span','lesson-name',item.name);card.append(...(nameFirst?[nameText,timeText]:[timeText,nameText]));
         card.addEventListener('click',event=>{event.stopPropagation();if(Date.now()<suppressClickUntil)return;openEditor(day,item.start,item,card);});
         card.addEventListener('pointerdown',event=>{if(event.button!==0)return;cancelHold();hold={card,item,x:event.clientX,y:event.clientY,pointer:event.pointerId,timer:setTimeout(()=>openActions(item,card),650)};card.classList.add('holding');});
         card.addEventListener('contextmenu',event=>event.preventDefault());
@@ -115,12 +119,12 @@
     const days=$('calendar-days');days.replaceChildren();const first=new Date(year,month,1),startDate=shiftDate(first,-weekday(first));
     const cells=Math.ceil((weekday(first)+new Date(year,month+1,0).getDate())/7)*7;
     for(let i=0;i<cells;i++){
-      const date=shiftDate(startDate,i),button=element('button',`calendar-day${date.getMonth()!==month?' adjacent-month':''}${dateKey(date)===dateKey(viewDate)?' selected':''}${dateKey(date)===dateKey(new Date())?' calendar-current':''}`,date.getDate());
-      button.type='button';button.setAttribute('aria-label',date.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}));button.setAttribute('aria-pressed',String(dateKey(date)===dateKey(viewDate)));
-      button.addEventListener('click',()=>{showDate(date);calendar.close();});days.append(button);
+      const date=shiftDate(startDate,i),button=element('button',`calendar-day${date.getMonth()!==month?' adjacent-month':''}${dateKey(date)===dateKey(pendingDate)?' selected':''}${dateKey(date)===dateKey(new Date())?' calendar-current':''}`,date.getDate());
+      button.type='button';button.setAttribute('aria-label',date.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}));button.setAttribute('aria-pressed',String(dateKey(date)===dateKey(pendingDate)));
+      button.addEventListener('click',()=>{pendingDate=date;calendarMonth=new Date(date.getFullYear(),date.getMonth(),1);drawCalendar();$('calendar-days').querySelector('.selected')?.focus({preventScroll:true});});days.append(button);
     }
   }
-  $('open-calendar').addEventListener('click',()=>{calendarMonth=new Date(viewDate.getFullYear(),viewDate.getMonth(),1);drawCalendar();calendar.showModal();$('close-calendar').focus({preventScroll:true});});
+  $('open-calendar').addEventListener('click',()=>{pendingDate=new Date(viewDate.getFullYear(),viewDate.getMonth(),viewDate.getDate());calendarMonth=new Date(viewDate.getFullYear(),viewDate.getMonth(),1);drawCalendar();calendar.showModal();$('close-calendar').focus({preventScroll:true});});
   $('close-calendar').addEventListener('click',()=>calendar.close());
   calendar.addEventListener('close',()=>$('open-calendar').focus({preventScroll:true}));
   calendar.addEventListener('click',event=>{if(event.target!==calendar)return;const r=calendar.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)calendar.close();});
@@ -128,7 +132,7 @@
   $('calendar-year').addEventListener('change',()=>{calendarMonth=new Date(Number($('calendar-year').value),calendarMonth.getMonth(),1);drawCalendar();});
   $('previous-month').addEventListener('click',()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()-1,1);drawCalendar();});
   $('next-month').addEventListener('click',()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,1);drawCalendar();});
-  $('calendar-today').addEventListener('click',()=>{showDate(new Date());calendar.close();});
+  $('calendar-confirm').addEventListener('click',()=>{showDate(pendingDate);calendar.close();});
   render();setInterval(updateNow,30000);
   let fitFrame; new ResizeObserver(()=>{cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(()=>{if(!editor.open)render();});}).observe(scroller);
   if(!window.ritmNative&&'serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));

@@ -12,18 +12,26 @@ struct ScheduleWebView: UIViewRepresentable {
         configuration.websiteDataStore = .default()
         let controller = configuration.userContentController
         controller.add(context.coordinator, name: "scheduleStore")
+        controller.add(context.coordinator, name: "layoutStore")
 
         // UserDefaults keeps the schedule independent of WebKit's file origin
         // and of the app-bundle path, which changes when an app is updated.
         let saved = UserDefaults.standard.string(forKey: Self.storageKey) ?? "[]"
-        let encoded = try! JSONSerialization.data(withJSONObject: [saved])
+        let encoded = try! JSONSerialization.data(withJSONObject: [saved, UserDefaults.standard.string(forKey: "blessroom.layout.v1") ?? "time-first"])
         let literal = String(decoding: encoded, as: UTF8.self)
         let bridge = """
         (() => {
             let saved = \(literal)[0];
+            let layout = \(literal)[1];
             Object.defineProperty(window, 'ritmNative', {
                 value: Object.freeze({
                     getSchedule: () => saved,
+                    getLayout: () => layout,
+                    saveLayout: value => {
+                        if (!['name-first', 'time-first'].includes(value)) throw new Error('Invalid layout');
+                        window.webkit.messageHandlers.layoutStore.postMessage(value);
+                        layout = value;
+                    },
                     saveSchedule: value => {
                         if (typeof value !== 'string' || value.length > 524288) {
                             throw new Error('Invalid schedule');
@@ -65,6 +73,7 @@ struct ScheduleWebView: UIViewRepresentable {
 
     static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "scheduleStore")
+        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "layoutStore")
         uiView.navigationDelegate = nil
     }
 
@@ -72,6 +81,11 @@ struct ScheduleWebView: UIViewRepresentable {
         var webDirectory: URL?
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "layoutStore", message.frameInfo.isMainFrame,
+               let value = message.body as? String, ["name-first", "time-first"].contains(value) {
+                UserDefaults.standard.set(value, forKey: "blessroom.layout.v1")
+                return
+            }
             guard message.name == "scheduleStore", message.frameInfo.isMainFrame,
                   let value = message.body as? String,
                   let data = value.data(using: .utf8), data.count <= 524288,
