@@ -197,3 +197,8 @@ html,body{touch-action:pan-y}
 .confirm-actions button{flex:1;min-height:48px;padding:12px;border:1px solid #a77c3b50;border-radius:9px;background:#251b15;color:#f2dfbe}
 .confirm-actions .delete-action{color:#ffe8df;background:#703c2d;border-color:#c28a6b66}
 @media(prefers-reduced-motion:reduce){.editor[open],.calendar-trail:before{animation:none!important}}
+
+/* Treat the interface as app controls, not a selectable document. */
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+img,svg,canvas{-webkit-user-drag:none;user-drag:none}

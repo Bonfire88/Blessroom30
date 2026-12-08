@@ -2,6 +2,10 @@
   'use strict';
   const {toMinutes,time,validate,bounds,read,weekday,shiftDate,dateKey}=Schedule;
   const KEY='ritm.schedule.v1';
+  function isTextField(target){return target instanceof Element&&Boolean(target.closest('input,textarea'));}
+  for(const type of ['selectstart','contextmenu','dragstart'])document.addEventListener(type,event=>{if(!isTextField(event.target))event.preventDefault();},true);
+  document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='a'&&!isTextField(event.target))event.preventDefault();});
+
   const fullDays=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
   const shortDays=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
   const $=id=>document.getElementById(id);
