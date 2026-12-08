@@ -9,11 +9,7 @@
   const subject=$('subject'),start=$('start'),end=$('end'),error=$('form-error');
   let lessons=[],storageAvailable=true,editing=null,selectedDay=0,opener=null,undoItem=null,toastTimer,hold=null,suppressClickUntil=0,lastDate='',menuMode='edit';
   try{lessons=read(window.ritmNative?window.ritmNative.getSchedule():localStorage.getItem(KEY));}catch{storageAvailable=false;}
-  let hour=76,viewDate=new Date(),calendarMonth=new Date(),pendingDate=new Date(),nameFirst=false;
-  try{nameFirst=(window.ritmNative?window.ritmNative.getLayout():localStorage.getItem('blessroom.layout.v1'))==='name-first';}catch{}
-  function syncLayoutButton(){$('toggle-layout').setAttribute('aria-pressed',String(nameFirst));$('toggle-layout').setAttribute('aria-label',`Порядок: сначала ${nameFirst?'название':'время'}. Изменить`);}
-  $('toggle-layout').addEventListener('click',()=>{nameFirst=!nameFirst;const value=nameFirst?'name-first':'time-first';try{if(window.ritmNative)window.ritmNative.saveLayout(value);else localStorage.setItem('blessroom.layout.v1',value);}catch{showToast('Не удалось сохранить вид карточек');}syncLayoutButton();render();showToast(nameFirst?'Сначала название':'Сначала время');});
-  syncLayoutButton();
+  let hour=76,viewDate=new Date(),calendarMonth=new Date(),pendingDate=new Date();
   function dateLabel(date,month=true){return date.toLocaleDateString('ru-RU',month?{day:'numeric',month:'long'}:{day:'numeric'});}
   function persist(next){try{const json=JSON.stringify(next);if(window.ritmNative)window.ritmNative.saveSchedule(json);else localStorage.setItem(KEY,json);storageAvailable=true;}catch{storageAvailable=false;}lessons=next;if(!storageAvailable)showToast('Память недоступна. Изменения сохранятся до закрытия.');}
   function newId(){if(crypto.randomUUID)return crypto.randomUUID();const bytes=crypto.getRandomValues(new Uint8Array(16));bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;return Array.from(bytes,(b,i)=>([4,6,8,10].includes(i)?'-':'')+b.toString(16).padStart(2,'0')).join('');}
@@ -39,7 +35,7 @@
       for(const item of items){
         const size=(item.end-item.start)/60*hour;
         const card=element('button',`lesson${size<24?' tiny':size<45?' compact':''}`);card.type='button';card.dataset.id=item.id;card.dataset.tone=tone(item.name);card.style.top=`${(item.start-range.start)/60*hour+2}px`;card.style.height=`${Math.max(6,size-4)}px`;card.style.minHeight='0';card.setAttribute('aria-label',`${item.name}, ${time(item.start)}–${time(item.end)}. Нажми для изменения. Удерживай для меню действий.`);
-        const timeText=element('span','lesson-time',`${time(item.start)} — ${time(item.end)}`),nameText=element('span','lesson-name',item.name);card.append(...(nameFirst?[nameText,timeText]:[timeText,nameText]));
+        const timeText=element('span','lesson-time',`${time(item.start)} — ${time(item.end)}`),nameText=element('span','lesson-name',item.name);card.append(nameText,timeText);
         card.addEventListener('click',event=>{event.stopPropagation();if(Date.now()<suppressClickUntil)return;openEditor(day,item.start,item,card);});
         card.addEventListener('pointerdown',event=>{if(event.button!==0)return;cancelHold();hold={card,item,x:event.clientX,y:event.clientY,pointer:event.pointerId,timer:setTimeout(()=>openActions(item,card),650)};card.classList.add('holding');});
         card.addEventListener('contextmenu',event=>event.preventDefault());
@@ -109,8 +105,49 @@
   window.addEventListener('storage',event=>{if(event.key!==KEY)return;lessons=read(event.newValue);undoItem=null;render();showToast('Расписание обновлено в другой вкладке');});
   const calendar=$('calendar');
   function showDate(date){viewDate=new Date(date.getFullYear(),date.getMonth(),date.getDate());render();}
-  $('previous-day').addEventListener('click',()=>showDate(shiftDate(viewDate,-1)));
-  $('next-day').addEventListener('click',()=>showDate(shiftDate(viewDate,1)));
+  // Horizontal gestures switch days; vertical movement remains available to the browser.
+  let daySwipe=null,dayTransition=false;
+  const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function animateDay(frames,duration){return grid.animate(frames,{duration:reducedMotion()?0:duration,easing:'cubic-bezier(.2,.7,.3,1)'}).finished.catch(()=>{});}
+  async function changeDay(direction){
+    if(dayTransition||editor.open||calendar.open)return;
+    dayTransition=true;cancelHold();suppressClickUntil=Date.now()+600;
+    const from=grid.style.transform||'translateX(0)';
+    await animateDay([{transform:from,opacity:1},{transform:`translateX(${-direction*38}px)`,opacity:0}],90);
+    grid.style.transform='';showDate(shiftDate(viewDate,direction));
+    await animateDay([{transform:`translateX(${direction*38}px)`,opacity:0},{transform:'translateX(0)',opacity:1}],150);
+    dayTransition=false;
+  }
+  scroller.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary||event.button!==0||dayTransition||editor.open||calendar.open)return;
+    daySwipe={id:event.pointerId,x:event.clientX,y:event.clientY,t:performance.now(),dx:0,dy:0,active:false};
+  });
+  scroller.addEventListener('pointermove',event=>{
+    const s=daySwipe;if(!s||s.id!==event.pointerId)return;
+    s.dx=event.clientX-s.x;s.dy=event.clientY-s.y;
+    if(!s.active){
+      if(Math.abs(s.dy)>12&&Math.abs(s.dy)>=Math.abs(s.dx)){daySwipe=null;return;}
+      if(Math.abs(s.dx)<12||Math.abs(s.dx)<Math.abs(s.dy)*1.4)return;
+      s.active=true;cancelHold();scroller.setPointerCapture(event.pointerId);
+    }
+    suppressClickUntil=Date.now()+600;
+    grid.style.transform=`translateX(${Math.max(-90,Math.min(90,s.dx*.4))}px)`;
+  });
+  function endDaySwipe(event){
+    const s=daySwipe;if(!s||s.id!==event.pointerId)return;daySwipe=null;
+    if(!s.active)return;
+    if(scroller.hasPointerCapture(event.pointerId))scroller.releasePointerCapture(event.pointerId);
+    suppressClickUntil=Date.now()+600;
+    const distance=Math.abs(s.dx),elapsed=Math.max(1,performance.now()-s.t);
+    if(event.type!=='pointercancel'&&(distance>=Math.max(44,Math.min(80,scroller.clientWidth*.18))||distance>=28&&distance/elapsed>.5)){
+      changeDay(s.dx<0?1:-1);
+    }else{
+      animateDay([{transform:grid.style.transform},{transform:'translateX(0)'}],140);grid.style.transform='';
+    }
+  }
+  scroller.addEventListener('pointerup',endDaySwipe);scroller.addEventListener('pointercancel',endDaySwipe);
+  scroller.addEventListener('click',event=>{if(dayTransition||Date.now()<suppressClickUntil){event.preventDefault();event.stopPropagation();}},true);
+  scroller.addEventListener('keydown',event=>{if(event.target!==scroller||!['ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();changeDay(event.key==='ArrowLeft'?-1:1);});
   const monthNames=Array.from({length:12},(_,month)=>new Date(2026,month,1).toLocaleDateString('ru-RU',{month:'long'}));
   monthNames.forEach((name,index)=>{const option=element('option','',name);option.value=index;$('calendar-month').append(option);});
   function drawCalendar(){

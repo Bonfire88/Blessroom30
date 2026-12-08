@@ -136,3 +136,18 @@ input,textarea,select{font-size:max(16px,1rem)}
 .single-day .today-label{font-size:13px;font-weight:400;color:#cbb08b}
 .calendar-month-navigation select{text-align:center;text-align-last:center;appearance:none;-webkit-appearance:none;padding-left:16px;padding-right:16px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='m1 1 3 3 3-3' stroke='%23bba17e' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 5px center}
 @media(max-width:600px){.single-day .today-label{font-size:13px}.layout-toggle{width:40px;height:40px;margin-right:7px}.calendar-toggle{border-radius:10px}}
+
+/* A single date control; the grid retains its existing dimensions. */
+.day-navigation{justify-content:center}
+.date-button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;max-width:100%;padding:0 15px;border:1px solid #ad89585c;border-radius:12px;background:#58402440;color:#e6d4b5;box-shadow:inset 0 1px #f3d4a00a}
+.date-button svg{width:20px;height:20px;flex-shrink:0;stroke:#dabb8b;stroke-width:1.5;stroke-linecap:round}
+.date-button:active{background:#79532c60}
+.day-navigation #week-range{flex:initial;white-space:nowrap}
+.schedule-section{--line:#b38a552b;border:1px solid #b68b5473;border-radius:12px;overflow:hidden;isolation:isolate;box-shadow:inset 0 0 0 1px #e7bc7910,0 12px 36px #0003;-webkit-mask-image:-webkit-radial-gradient(white,black)}
+.schedule-section:before{inset:0;width:auto;height:auto;border-radius:inherit;pointer-events:none;background:none;box-shadow:inset 0 0 0 1px #edc58412;z-index:20}
+.single-day .corner,.single-day .day-header{border:0;border-bottom:1px solid var(--line);box-shadow:none}
+.single-day .corner,.single-day .time-axis{border-right:1px solid var(--line)}
+.single-day .time-axis,.single-day .day-track{border-bottom:0}
+.single-day .day-track{border-right:0;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hour)/2 - 1px),#b38a5512 calc(var(--hour)/2 - 1px),#b38a5512 calc(var(--hour)/2),transparent calc(var(--hour)/2),transparent calc(var(--hour) - 1px),var(--line) calc(var(--hour) - 1px),var(--line) var(--hour))}
+.single-day .lesson,.single-day .lesson:hover{border-radius:0;box-shadow:none}
+.schedule-scroll,.single-day .day-track,.single-day .lesson{touch-action:pan-y}
