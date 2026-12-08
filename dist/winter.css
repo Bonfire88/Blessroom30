@@ -202,3 +202,6 @@ html,body{touch-action:pan-y}
 *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 img,svg,canvas{-webkit-user-drag:none;user-drag:none}
+
+/* Schedule focus must never draw a yellow frame around the day. */
+#schedule-scroll:focus,#schedule-scroll:focus-visible,.day-track:focus,.day-track:focus-visible,.week-grid:focus,.week-grid:focus-visible{outline:none!important;box-shadow:none!important}
