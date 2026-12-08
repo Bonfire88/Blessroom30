@@ -204,4 +204,4 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 img,svg,canvas{-webkit-user-drag:none;user-drag:none}
 
 /* Schedule focus must never draw a yellow frame around the day. */
-#schedule-scroll:focus,#schedule-scroll:focus-visible,.day-track:focus,.day-track:focus-visible,.week-grid:focus,.week-grid:focus-visible{outline:none!important;box-shadow:none!important}
+#schedule-scroll:focus,#schedule-scroll:focus-visible,.day-track:focus,.day-track:focus-visible,.week-grid:focus,.week-grid:focus-visible,.schedule-section button:focus,.schedule-section button:focus-visible{outline:none!important;box-shadow:none!important}
