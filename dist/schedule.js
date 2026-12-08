@@ -15,6 +15,9 @@
   function read(value){
     try{const items=JSON.parse(value);if(!Array.isArray(items))return [];const safe=[];for(const item of items.slice(0,500)){if(validLesson(item)&&!safe.some(l=>l.id===item.id)&&!validate(item,safe))safe.push({id:item.id,day:item.day,name:item.name.trim(),start:item.start,end:item.end});}return safe;}catch{return [];}
   }
-  const api={toMinutes,time,validLesson,validate,bounds,read};
+  const weekday = date => (date.getDay()+6)%7;
+  const shiftDate = (date,days) => new Date(date.getFullYear(),date.getMonth(),date.getDate()+days);
+  const dateKey = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+  const api={weekday,shiftDate,dateKey,toMinutes,time,validLesson,validate,bounds,read};
   if(typeof module!=='undefined')module.exports=api;else root.Schedule=api;
 })(typeof window==='undefined'?globalThis:window);

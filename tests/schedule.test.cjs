@@ -6,3 +6,5 @@ test('restores only valid records and ignores corrupted or overlapping storage',
 test('time bounds extend for early and late classes',()=>{assert.deepEqual(bounds([]),{start:480,end:1145});assert.deepEqual(bounds([{...lesson,start:15,end:1439}]),{start:0,end:1440});assert.equal(time(510),'08:30');assert.equal(toMinutes('08:30'),510);assert.ok(Number.isNaN(toMinutes('oops')));});
 
 test('moving a lesson rejects an occupied destination without changing the original',()=>{const target={...lesson,id:'b',day:1};const moved={...lesson,day:1};assert.match(validate(moved,[lesson,target]),/уже есть/);assert.equal(lesson.day,0);assert.equal(validate({...lesson,day:2},[lesson,target]),'');});
+
+test('date navigation crosses weeks, leap days and year boundaries in local time',()=>{const {dateKey,shiftDate,weekday}=require('../dist/schedule.js');assert.equal(dateKey(shiftDate(new Date(2026,11,31),1)),'2027-01-01');assert.equal(dateKey(shiftDate(new Date(2024,2,1),-1)),'2024-02-29');assert.equal(weekday(new Date(2026,11,7)),0);assert.equal(weekday(new Date(2026,11,6)),6);});
