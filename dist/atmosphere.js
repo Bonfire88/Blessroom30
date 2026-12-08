@@ -4,7 +4,7 @@
   const context = canvas.getContext('2d');
   if (!context) return;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let width=0,height=0,flakes=[],frame=0,last=0;
+  let width=0,height=0,flakes=[],frame=0,last=0,busy=false;
   function resize(){
     width=innerWidth;height=innerHeight;
     const scale=Math.min(devicePixelRatio||1,1.5);
@@ -24,7 +24,8 @@
       context.fillRect(Math.round(flake.x),Math.round(flake.y),flake.size,flake.size);
     }
   }
-  function resume(){cancelAnimationFrame(frame);last=0;if(!document.hidden&&!reduced.matches)frame=requestAnimationFrame(draw);else context.clearRect(0,0,width,height);}
+  function resume(){cancelAnimationFrame(frame);last=0;if(!document.hidden&&!reduced.matches&&!busy)frame=requestAnimationFrame(draw);else context.clearRect(0,0,width,height);}
+  document.addEventListener('blessroom-motion',event=>{busy=event.detail;resume();});
   resize();resume();window.addEventListener('resize',resize,{passive:true});
   document.addEventListener('visibilitychange',resume);reduced.addEventListener('change',resume);
 })();

@@ -11,7 +11,8 @@ test('native bridge restores layout and stores changes separately from the sched
   const posts = [];
   const window = {webkit: {messageHandlers: {
     layoutStore: {postMessage: value => posts.push(['layout', value])},
-    scheduleStore: {postMessage: value => posts.push(['schedule', value])}
+    scheduleStore: {postMessage: value => posts.push(['schedule', value])},
+    haptic: {postMessage: value => posts.push(['haptic', value])}
   }}};
   runInNewContext(source, {window});
   const bridge = window.ritmNative;
@@ -26,4 +27,7 @@ test('native bridge restores layout and stores changes separately from the sched
   assert.equal(bridge.getLayout(), 'time-first');
   assert.equal(bridge.getSchedule(), '[{"name":"Физика"}]');
   assert.deepEqual(posts[1], ['schedule', '[{"name":"Физика"}]']);
+  bridge.haptic();
+  assert.deepEqual(posts[2], ['haptic', null]);
+  assert.equal(bridge.getSchedule(), '[{"name":"Физика"}]');
 });

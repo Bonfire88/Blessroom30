@@ -13,6 +13,7 @@ struct ScheduleWebView: UIViewRepresentable {
         let controller = configuration.userContentController
         controller.add(context.coordinator, name: "scheduleStore")
         controller.add(context.coordinator, name: "layoutStore")
+        controller.add(context.coordinator, name: "haptic")
 
         // UserDefaults keeps the schedule independent of WebKit's file origin
         // and of the app-bundle path, which changes when an app is updated.
@@ -26,6 +27,7 @@ struct ScheduleWebView: UIViewRepresentable {
             Object.defineProperty(window, 'ritmNative', {
                 value: Object.freeze({
                     getSchedule: () => saved,
+                    haptic: () => window.webkit.messageHandlers.haptic.postMessage(null),
                     getLayout: () => layout,
                     saveLayout: value => {
                         if (!['name-first', 'time-first'].includes(value)) throw new Error('Invalid layout');
@@ -74,6 +76,7 @@ struct ScheduleWebView: UIViewRepresentable {
     static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "scheduleStore")
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "layoutStore")
+        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "haptic")
         uiView.navigationDelegate = nil
     }
 
@@ -81,6 +84,10 @@ struct ScheduleWebView: UIViewRepresentable {
         var webDirectory: URL?
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "haptic", message.frameInfo.isMainFrame {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                return
+            }
             if message.name == "layoutStore", message.frameInfo.isMainFrame,
                let value = message.body as? String, ["name-first", "time-first"].contains(value) {
                 UserDefaults.standard.set(value, forKey: "blessroom.layout.v1")
