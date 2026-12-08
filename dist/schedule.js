@@ -11,9 +11,9 @@
     const collision=lessons.find(item=>item.day===candidate.day&&item.id!==candidate.id&&candidate.start<item.end&&candidate.end>item.start);
     return collision ? `В это время уже есть «${collision.name}» (${time(collision.start)}–${time(collision.end)}).` : '';
   }
-  function bounds(lessons){return {start:Math.min(480,...lessons.map(l=>Math.floor(l.start/60)*60)),end:Math.max(1145,...lessons.map(l=>Math.ceil(l.end/60)*60))};}
+  function bounds(lessons){return {start:Math.min(480,...lessons.map(l=>Math.floor(l.start/60)*60)),end:Math.max(1145,...lessons.map(l=>l.end))};}
   function read(value){
-    try{const items=JSON.parse(value);if(!Array.isArray(items))return [];const safe=[];for(const item of items.slice(0,500)){if(validLesson(item)&&!safe.some(l=>l.id===item.id)&&!validate(item,safe))safe.push({id:item.id,day:item.day,name:item.name.trim(),start:item.start,end:item.end});}return safe;}catch{return [];}
+    try{const items=JSON.parse(value);if(!Array.isArray(items))return [];const safe=[];for(const item of items.slice(0,500)){if(validLesson(item)&&!safe.some(l=>l.id===item.id)&&!validate(item,safe))safe.push({id:item.id,day:item.day,name:item.name.trim(),start:item.start,end:item.end,...(Number.isInteger(item.color)&&item.color>=0&&item.color<5?{color:item.color}:{})});}return safe;}catch{return [];}
   }
   const weekday = date => (date.getDay()+6)%7;
   const shiftDate = (date,days) => new Date(date.getFullYear(),date.getMonth(),date.getDate()+days);

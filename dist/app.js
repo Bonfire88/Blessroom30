@@ -7,7 +7,7 @@
   const $=id=>document.getElementById(id);
   const grid=$('week-grid'),scroller=$('schedule-scroll'),editor=$('editor'),form=$('lesson-form');
   const subject=$('subject'),start=$('start'),end=$('end'),error=$('form-error');
-  let lessons=[],storageAvailable=true,editing=null,selectedDay=0,opener=null,undoItem=null,toastTimer,hold=null,suppressClickUntil=0,lastDate='',menuMode='edit';
+  let lessons=[],storageAvailable=true,editing=null,selectedDay=0,opener=null,undoItem=null,toastTimer,hold=null,suppressClickUntil=0,lastDate='',menuMode='edit',selectedColor=0;
   try{lessons=read(window.ritmNative?window.ritmNative.getSchedule():localStorage.getItem(KEY));}catch{storageAvailable=false;}
   let hour=76,viewDate=new Date(),calendarMonth=new Date(),pendingDate=new Date();
   function dateLabel(date,month=true){return date.toLocaleDateString('ru-RU',month?{day:'numeric',month:'long'}:{day:'numeric'});}
@@ -34,7 +34,7 @@
       const items=lessons.filter(item=>item.day===day).sort((a,b)=>a.start-b.start);
       for(const item of items){
         const size=(item.end-item.start)/60*hour;
-        const card=element('button',`lesson${size<24?' tiny':size<45?' compact':''}`);card.type='button';card.dataset.id=item.id;card.dataset.tone=tone(item.name);card.style.top=`${(item.start-range.start)/60*hour+2}px`;card.style.height=`${Math.max(6,size-4)}px`;card.style.minHeight='0';card.setAttribute('aria-label',`${item.name}, ${time(item.start)}–${time(item.end)}. Нажми для изменения. Удерживай для меню действий.`);
+        const card=element('button',`lesson${size<24?' tiny':size<45?' compact':''}`);card.type='button';card.dataset.id=item.id;card.dataset.tone=item.color??tone(item.name);card.style.top=`${(item.start-range.start)/60*hour+2}px`;card.style.height=`${Math.max(6,size-4)}px`;card.style.minHeight='0';card.setAttribute('aria-label',`${item.name}, ${time(item.start)}–${time(item.end)}. Нажми для изменения. Удерживай для меню действий.`);
         const timeText=element('span','lesson-time',`${time(item.start)} — ${time(item.end)}`),nameText=element('span','lesson-name',item.name);card.append(nameText,timeText);
         card.addEventListener('click',event=>{event.stopPropagation();if(Date.now()<suppressClickUntil)return;openEditor(day,item.start,item,card);});
         card.addEventListener('pointerdown',event=>{if(event.button!==0)return;cancelHold();hold={card,item,x:event.clientX,y:event.clientY,pointer:event.pointerId,timer:setTimeout(()=>openActions(item,card),650)};card.classList.add('holding');});
@@ -55,6 +55,7 @@
     cancelHold();setMode('edit');opener=source;editing=item?.id??null;selectedDay=day;error.textContent='';subject.removeAttribute('aria-invalid');start.removeAttribute('aria-invalid');end.removeAttribute('aria-invalid');
     $('editor-day').textContent=fullDays[day];$('editor-title').textContent=item?'Твоё занятие':'Новое занятие';$('save-lesson').firstChild.textContent=item?'Сохранить изменения':'Добавить в расписание ';$('save-lesson').lastElementChild.hidden=Boolean(item);
     subject.value=item?.name??'';start.value=time(item?.start??minute);
+    selectedColor=item?.color??(item?tone(item.name):0);updateColors();
     const next=lessons.filter(l=>l.day===day&&l.start>minute).sort((a,b)=>a.start-b.start)[0];
     end.value=time(item?.end??Math.min(minute+95,next?.start??1439,1439));
     updateDuration();document.body.style.overflow='hidden';editor.showModal();
@@ -92,11 +93,13 @@
   editor.addEventListener('close',()=>{document.body.style.overflow='';const target=editing?grid.querySelector(`.lesson[data-id="${editing}"]`):grid.querySelector(`.day-track[data-day="${selectedDay}"]`);(target??(opener?.isConnected?opener:null))?.focus({preventScroll:true});});
   let backdropStart=false;editor.addEventListener('pointerdown',event=>{backdropStart=event.target===editor&&outsideDialog(event);});editor.addEventListener('click',event=>{if(backdropStart&&event.target===editor&&outsideDialog(event))closeEditor();backdropStart=false;});
   function outsideDialog(event){const r=editor.getBoundingClientRect();return event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom;}
+  function updateColors(){document.querySelectorAll('[data-color]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.color)===selectedColor)));}
+  document.querySelectorAll('[data-color]').forEach(button=>button.addEventListener('click',()=>{selectedColor=Number(button.dataset.color);updateColors();}));
   function updateDuration(){const duration=toMinutes(end.value)-toMinutes(start.value);document.querySelectorAll('[data-duration]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.duration)===duration)));}
   document.querySelectorAll('[data-duration]').forEach(button=>button.addEventListener('click',()=>{const minute=toMinutes(start.value);if(!Number.isFinite(minute))return;end.value=time(Math.min(1439,minute+Number(button.dataset.duration)));error.textContent='';updateDuration();}));
   start.addEventListener('change',()=>{error.textContent='';if(toMinutes(end.value)<=toMinutes(start.value))end.value=time(Math.min(1439,toMinutes(start.value)+95));updateDuration();});end.addEventListener('input',()=>{error.textContent='';updateDuration();});subject.addEventListener('input',()=>{error.textContent='';subject.removeAttribute('aria-invalid');});
   form.addEventListener('submit',event=>{
-    event.preventDefault();if(menuMode!=='edit')return;const item={id:editing??newId(),day:selectedDay,name:subject.value.trim(),start:toMinutes(start.value),end:toMinutes(end.value)};
+    event.preventDefault();if(menuMode!=='edit')return;const item={id:editing??newId(),day:selectedDay,name:subject.value.trim(),start:toMinutes(start.value),end:toMinutes(end.value),color:selectedColor};
     const problem=validate(item,lessons);if(problem){error.textContent=problem;const field=!item.name?subject:!Number.isFinite(item.start)?start:end;field.setAttribute('aria-invalid','true');field.focus();return;}
     const existing=Boolean(editing);persist([...lessons.filter(l=>l.id!==item.id),item]);editing=item.id;render();closeEditor();if(storageAvailable)showToast(existing?'Изменения сохранены':'Занятие добавлено');
   });
