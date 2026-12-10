@@ -18,6 +18,10 @@
   const weekday = date => (date.getDay()+6)%7;
   const shiftDate = (date,days) => new Date(date.getFullYear(),date.getMonth(),date.getDate()+days);
   const dateKey = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-  const api={weekday,shiftDate,dateKey,toMinutes,time,validLesson,validate,bounds,read};
+  function exportSchedule(lessons,now=new Date()){
+    const snapshot={format:'blessroom.schedule',version:1,exportedAt:now.toISOString(),lessons};
+    return {filename:`Blessroom-${dateKey(now)}.json`,json:JSON.stringify(snapshot,null,2)+'\n'};
+  }
+  const api={weekday,shiftDate,dateKey,toMinutes,time,validLesson,validate,bounds,read,exportSchedule};
   if(typeof module!=='undefined')module.exports=api;else root.Schedule=api;
 })(typeof window==='undefined'?globalThis:window);

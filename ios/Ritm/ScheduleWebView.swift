@@ -14,6 +14,7 @@ struct ScheduleWebView: UIViewRepresentable {
         controller.add(context.coordinator, name: "scheduleStore")
         controller.add(context.coordinator, name: "layoutStore")
         controller.add(context.coordinator, name: "haptic")
+        controller.add(context.coordinator, name: "scheduleExport")
 
         // UserDefaults keeps the schedule independent of WebKit's file origin
         // and of the app-bundle path, which changes when an app is updated.
@@ -27,6 +28,7 @@ struct ScheduleWebView: UIViewRepresentable {
             Object.defineProperty(window, 'ritmNative', {
                 value: Object.freeze({
                     getSchedule: () => saved,
+                    exportSchedule: (filename, json) => window.webkit.messageHandlers.scheduleExport.postMessage({filename, json}),
                     haptic: () => window.webkit.messageHandlers.haptic.postMessage(null),
                     getLayout: () => layout,
                     saveLayout: value => {
@@ -66,6 +68,7 @@ struct ScheduleWebView: UIViewRepresentable {
             webView.loadHTMLString("<meta name='viewport' content='width=device-width'><p>Не удалось загрузить расписание.</p>", baseURL: nil)
             return webView
         }
+        context.coordinator.webView = webView
         context.coordinator.webDirectory = index.deletingLastPathComponent()
         webView.loadFileURL(index, allowingReadAccessTo: index.deletingLastPathComponent())
         return webView
@@ -77,13 +80,79 @@ struct ScheduleWebView: UIViewRepresentable {
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "scheduleStore")
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "layoutStore")
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "haptic")
+        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "scheduleExport")
         uiView.navigationDelegate = nil
     }
 
-    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
         var webDirectory: URL?
+        weak var webView: WKWebView?
+        private var exportDirectory: URL?
+
+        private func reportExportError() {
+            webView?.evaluateJavaScript("window.dispatchEvent(new Event('blessroom-export-error'))", completionHandler: nil)
+        }
+
+        private func exportSchedule(_ message: WKScriptMessage) {
+            guard exportDirectory == nil else { return }
+            guard let payload = message.body as? [String: String],
+                  let filename = payload["filename"],
+                  filename.range(of: #"^Blessroom-[0-9]{4}-[0-9]{2}-[0-9]{2}\.json$"#, options: .regularExpression) != nil,
+                  let data = payload["json"]?.data(using: .utf8), data.count <= 2_097_152,
+                  let snapshot = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  snapshot["format"] as? String == "blessroom.schedule",
+                  snapshot["version"] as? Int == 1,
+                  snapshot["lessons"] is [Any],
+                  var presenter = webView?.window?.rootViewController else {
+                reportExportError()
+                return
+            }
+            while let shown = presenter.presentedViewController { presenter = shown }
+            guard !presenter.isBeingDismissed, presenter.viewIfLoaded?.window != nil else {
+                reportExportError()
+                return
+            }
+
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            exportDirectory = directory
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+                let file = directory.appendingPathComponent(filename)
+                try data.write(to: file, options: .atomic)
+                let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
+                picker.delegate = self
+                picker.presentationController?.delegate = self
+                presenter.present(picker, animated: true)
+            } catch {
+                cleanExport()
+                reportExportError()
+            }
+        }
+
+        private func cleanExport() {
+            if let directory = exportDirectory {
+                try? FileManager.default.removeItem(at: directory)
+                exportDirectory = nil
+            }
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            cleanExport()
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            cleanExport()
+        }
+
+        func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+            cleanExport()
+        }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "scheduleExport", message.frameInfo.isMainFrame {
+                exportSchedule(message)
+                return
+            }
             if message.name == "haptic", message.frameInfo.isMainFrame {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 return

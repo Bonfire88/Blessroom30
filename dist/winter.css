@@ -205,3 +205,7 @@ img,svg,canvas{-webkit-user-drag:none;user-drag:none}
 
 /* Schedule focus must never draw a yellow frame around the day. */
 #schedule-scroll:focus,#schedule-scroll:focus-visible,.day-track:focus,.day-track:focus-visible,.week-grid:focus,.week-grid:focus-visible,.schedule-section button:focus,.schedule-section button:focus-visible{outline:none!important;box-shadow:none!important}
+
+.export-schedule{display:inline-flex;align-items:center;gap:6px;margin-left:auto;min-height:44px;padding:0 10px;border:1px solid #a77c3b50;border-radius:8px;background:#251b15;color:#f2dfbe;font-size:13px;flex-shrink:0;z-index:1}
+.export-schedule svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.export-schedule:focus-visible{outline:2px solid #edbe77;outline-offset:2px}

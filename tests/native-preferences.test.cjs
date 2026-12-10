@@ -12,6 +12,7 @@ test('native bridge restores layout and stores changes separately from the sched
   const window = {webkit: {messageHandlers: {
     layoutStore: {postMessage: value => posts.push(['layout', value])},
     scheduleStore: {postMessage: value => posts.push(['schedule', value])},
+    scheduleExport: {postMessage: ({filename,json}) => posts.push(['export', filename, json])},
     haptic: {postMessage: value => posts.push(['haptic', value])}
   }}};
   runInNewContext(source, {window});
@@ -29,5 +30,9 @@ test('native bridge restores layout and stores changes separately from the sched
   assert.deepEqual(posts[1], ['schedule', '[{"name":"Физика"}]']);
   bridge.haptic();
   assert.deepEqual(posts[2], ['haptic', null]);
+  const {filename,json} = require('../dist/schedule.js').exportSchedule(JSON.parse(bridge.getSchedule()), new Date(2026,11,10,12));
+  bridge.exportSchedule(filename,json);
+  assert.deepEqual(posts[3], ['export', 'Blessroom-2026-12-10.json', json]);
+  assert.equal(posts.length, 4);
   assert.equal(bridge.getSchedule(), '[{"name":"Физика"}]');
 });

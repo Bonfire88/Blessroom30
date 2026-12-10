@@ -19,6 +19,18 @@
   function newId(){if(crypto.randomUUID)return crypto.randomUUID();const bytes=crypto.getRandomValues(new Uint8Array(16));bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;return Array.from(bytes,(b,i)=>([4,6,8,10].includes(i)?'-':'')+b.toString(16).padStart(2,'0')).join('');}
   function element(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;}
   function motionBusy(busy){document.dispatchEvent(new CustomEvent('blessroom-motion',{detail:busy}));}
+  const exportError=()=>showToast('Не удалось экспортировать расписание. Попробуй ещё раз.');
+  window.addEventListener('blessroom-export-error',exportError);
+  $('export-schedule').addEventListener('click',()=>{
+    try{
+      const {filename,json}=Schedule.exportSchedule(lessons);
+      if(window.ritmNative?.exportSchedule){window.ritmNative.exportSchedule(filename,json);return;}
+      const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+      const link=element('a');link.href=url;link.download=filename;
+      try{document.body.append(link);link.click();}
+      finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+    }catch{exportError();}
+  });
   function haptic(){if(window.ritmNative?.haptic)window.ritmNative.haptic();else navigator.vibrate?.(15);}
   function tone(name){let n=0;for(const char of name.toLowerCase())n=(n*31+char.charCodeAt(0))>>>0;return n%5;}
   function render(){

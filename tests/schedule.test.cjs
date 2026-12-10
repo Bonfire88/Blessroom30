@@ -18,3 +18,15 @@ test('lesson colors survive storage and moving; legacy records keep their existi
   assert.deepEqual(read(JSON.stringify([lesson])),[lesson]);
   for(const color of [-1,5,'2',null])assert.deepEqual(read(JSON.stringify([{...lesson,color}])),[lesson]);
 });
+
+test('export creates a dated, versioned snapshot of every day and color',()=>{
+  const {exportSchedule}=require('../dist/schedule.js');
+  const now=new Date(2026,11,10,12);
+  const lessons=[{id:'m',day:0,name:'Сольфеджио',start:540,end:585,color:0},{id:'s',day:6,name:'Хор',start:960,end:1055,color:4}];
+  const before=JSON.stringify(lessons);
+  const result=exportSchedule(lessons,now);
+  assert.equal(result.filename,'Blessroom-2026-12-10.json');
+  assert.deepEqual(JSON.parse(result.json),{format:'blessroom.schedule',version:1,exportedAt:now.toISOString(),lessons});
+  assert.equal(JSON.stringify(lessons),before);
+  assert.deepEqual(JSON.parse(exportSchedule([],now).json).lessons,[]);
+});
