@@ -117,13 +117,14 @@
   function showToast(message,canUndo=false){clearTimeout(toastTimer);$('toast-text').textContent=message;$('undo').hidden=!canUndo;$('toast').classList.add('visible');toastTimer=setTimeout(()=>{$('toast').classList.remove('visible');undoItem=null;},canUndo?9000:4500);}
   $('undo').addEventListener('click',()=>{if(!undoItem)return;const problem=validate(undoItem,lessons);if(problem){showToast('Не удалось вернуть: это время уже занято.');return;}const id=undoItem.id;persist([...lessons,undoItem]);undoItem=null;render();$('toast').classList.remove('visible');clearTimeout(toastTimer);grid.querySelector(`.lesson[data-id="${id}"]`)?.focus({preventScroll:true});});
   window.addEventListener('storage',event=>{if(event.key!==KEY)return;lessons=read(event.newValue);undoItem=null;render();showToast('Расписание обновлено в другой вкладке');});
+  document.addEventListener('blessroom-import-schedule',event=>{persist(event.detail);undoItem=null;render();showToast('Расписание импортировано');});
   const calendar=$('calendar'),swipeSurface=document.documentElement;
   function showDate(date){viewDate=new Date(date.getFullYear(),date.getMonth(),date.getDate());render();}
   // Horizontal gestures switch days; vertical movement remains available to the browser.
   let daySwipe=null,dayTransition=false;
   const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   async function changeDay(direction){
-    if(dayTransition||editor.open||calendar.open)return;
+    if(dayTransition||document.querySelector('dialog[open]'))return;
     dayTransition=true;cancelHold();suppressClickUntil=Date.now()+260;motionBusy(true);
     const outgoing=grid.cloneNode(true);outgoing.removeAttribute('id');outgoing.classList.add('day-snapshot');outgoing.setAttribute('aria-hidden','true');outgoing.inert=true;
     scroller.append(outgoing);showDate(shiftDate(viewDate,direction));
@@ -134,7 +135,7 @@
     outgoing.remove();oldAnimation.cancel();newAnimation.cancel();dayTransition=false;motionBusy(false);
   }
   swipeSurface.addEventListener('pointerdown',event=>{
-    if(!event.isPrimary||event.button!==0||dayTransition||editor.open||calendar.open)return;
+    if(!event.isPrimary||event.button!==0||dayTransition||document.querySelector('dialog[open]')||event.target.closest('input,select,textarea,.day-navigation button'))return;
     daySwipe={id:event.pointerId,x:event.clientX,y:event.clientY,t:performance.now(),dx:0,dy:0,active:false};
   });
   swipeSurface.addEventListener('pointermove',event=>{
@@ -142,7 +143,7 @@
     s.dx=event.clientX-s.x;s.dy=event.clientY-s.y;
     if(!s.active){
       if(Math.abs(s.dy)>12&&Math.abs(s.dy)>=Math.abs(s.dx)){daySwipe=null;return;}
-      if(Math.abs(s.dx)<12||Math.abs(s.dx)<Math.abs(s.dy)*1.4)return;
+      if(Math.abs(s.dx)<8||Math.abs(s.dx)<Math.abs(s.dy)*1.4)return;
       s.active=true;cancelHold();swipeSurface.setPointerCapture(event.pointerId);
     }
     suppressClickUntil=Date.now()+260;
@@ -153,7 +154,7 @@
     if(swipeSurface.hasPointerCapture(event.pointerId))swipeSurface.releasePointerCapture(event.pointerId);
     suppressClickUntil=Date.now()+260;
     const distance=Math.abs(s.dx),elapsed=Math.max(1,performance.now()-s.t);
-    if(event.type!=='pointercancel'&&(distance>=Math.max(44,Math.min(80,innerWidth*.18))||distance>=28&&distance/elapsed>.5))changeDay(s.dx<0?1:-1);
+    if(event.type!=='pointercancel'&&(distance>=24||distance>=14&&distance/elapsed>.3))changeDay(s.dx<0?1:-1);
   }
   swipeSurface.addEventListener('pointerup',endDaySwipe);swipeSurface.addEventListener('pointercancel',endDaySwipe);
   swipeSurface.addEventListener('click',event=>{if(!editor.open&&!calendar.open&&(dayTransition||Date.now()<suppressClickUntil)){event.preventDefault();event.stopPropagation();}},true);

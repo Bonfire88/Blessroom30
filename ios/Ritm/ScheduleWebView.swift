@@ -61,6 +61,7 @@ struct ScheduleWebView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         context.coordinator.studySupport.webView = webView
+        webView.uiDelegate = context.coordinator.studySupport
         webView.isOpaque = false
         webView.backgroundColor = UIColor(red: 23 / 255, green: 18 / 255, blue: 15 / 255, alpha: 1)
         webView.scrollView.backgroundColor = webView.backgroundColor
@@ -90,6 +91,7 @@ struct ScheduleWebView: UIViewRepresentable {
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "study")
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "studyStore")
         uiView.navigationDelegate = nil
+        uiView.uiDelegate = nil
     }
 
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {

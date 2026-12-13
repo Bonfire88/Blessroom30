@@ -6,9 +6,11 @@ import QuickLook
 import PhotosUI
 import UserNotifications
 
-final class StudySupport: NSObject, WKScriptMessageHandler, UIDocumentPickerDelegate, PHPickerViewControllerDelegate, QLPreviewControllerDataSource, UNUserNotificationCenterDelegate {
+final class StudySupport: NSObject, WKScriptMessageHandler, WKUIDelegate, UIDocumentPickerDelegate, PHPickerViewControllerDelegate, QLPreviewControllerDataSource, UNUserNotificationCenterDelegate {
     weak var webView: WKWebView?
     private var pickerReply: String?
+    private var exportReply: String?
+    private var exportDirectory: URL?
     private var previewURL: URL?
     private var files: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("StudyFiles", isDirectory: true)
@@ -47,18 +49,29 @@ final class StudySupport: NSObject, WKScriptMessageHandler, UIDocumentPickerDele
                     var config = PHPickerConfiguration(); config.filter = .images; config.selectionLimit = 0
                     let picker = PHPickerViewController(configuration: config); picker.delegate = self; host.present(picker, animated: true)
                 } else {
-                    let types: [UTType] = data["kind"] as? String == "book" ? [.pdf, .epub, UTType(filenameExtension: "fb2") ?? .xml] : [.item]
+                    let types: [UTType] = data["kind"] as? String == "book" ? [.pdf, .epub, UTType(filenameExtension: "fb2") ?? .xml, UTType(filenameExtension: "doc") ?? .data, UTType(filenameExtension: "docx") ?? .data] : data["kind"] as? String == "schedule" ? [.json] : [.item]
                     let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
-                    picker.allowsMultipleSelection = true; picker.delegate = self; host.present(picker, animated: true)
+                    picker.allowsMultipleSelection = data["kind"] as? String != "schedule"; picker.delegate = self; host.present(picker, animated: true)
                 }
+            case "exportSchedule":
+                guard exportReply == nil, let host = presenter, let json = data["json"] as? String, let bytes = json.data(using: .utf8), bytes.count <= 2_097_152,
+                      let filename = data["filename"] as? String, filename.range(of: #"^Blessroom-[0-9]{4}-[0-9]{2}-[0-9]{2}\.json$"#, options: .regularExpression) != nil else { reply(id, error: "Не удалось экспортировать расписание."); return }
+                let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                let url = directory.appendingPathComponent(filename); try bytes.write(to: url, options: .atomic)
+                exportDirectory = directory; exportReply = id
+                let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true); picker.delegate = self; host.present(picker, animated: true)
             case "paste": reply(id, UIPasteboard.general.string ?? "")
             case "read", "remove", "open":
                 guard let fileId = data["fileId"] as? String, let url = file(fileId) else { reply(id, error: "Некорректный файл."); return }
-                if action == "remove" { if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }; reply(id) }
+                if action == "remove" { if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }; try? FileManager.default.removeItem(at: url.appendingPathExtension("reader.pdf")); reply(id) }
                 else if action == "read" { let bytes = try Data(contentsOf: url); reply(id, bytes.base64EncodedString()) }
                 else {
                     guard FileManager.default.fileExists(atPath: url.path) else { reply(id, error: "Файл не найден."); return }
-                    if url.pathExtension.lowercased() == "pdf" {
+                    if ["doc", "docx"].contains(url.pathExtension.lowercased()) {
+                        let reader = StudyWordController(url: url, key: fileId); reader.title = data["name"] as? String
+                        let navigation = UINavigationController(rootViewController: reader); navigation.modalPresentationStyle = .fullScreen; presenter?.present(navigation, animated: true)
+                    } else if url.pathExtension.lowercased() == "pdf" {
                         guard let document = PDFDocument(url: url) else { reply(id, error: "Не удалось открыть PDF."); return }
                         let reader = StudyPDFController(document: document, key: fileId); reader.title = data["name"] as? String
                         let navigation = UINavigationController(rootViewController: reader); navigation.modalPresentationStyle = .fullScreen; presenter?.present(navigation, animated: true)
@@ -74,12 +87,20 @@ final class StudySupport: NSObject, WKScriptMessageHandler, UIDocumentPickerDele
         } catch { reply(id, error: error.localizedDescription) }
     }
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        if let id = exportReply { cleanExport(); reply(id); return }
         guard let id = pickerReply else { return }; pickerReply = nil
         var records = [[String: String]]()
         do { for url in urls { let access = url.startAccessingSecurityScopedResource(); defer { if access { url.stopAccessingSecurityScopedResource() } }; records.append(try store(url)) }; reply(id, records) }
         catch { for record in records { if let path = file(record["id"] ?? "") { try? FileManager.default.removeItem(at: path) } }; reply(id, error: error.localizedDescription) }
     }
-    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { if let id = pickerReply { reply(id, []); pickerReply = nil } }
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { if let id = exportReply { cleanExport(); reply(id); return }; if let id = pickerReply { reply(id, []); pickerReply = nil } }
+    private func cleanExport() { if let directory = exportDirectory { try? FileManager.default.removeItem(at: directory) }; exportDirectory = nil; exportReply = nil }
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        guard let host = presenter else { completionHandler(false); return }
+        let alert = UIAlertController(title: "Blessroom", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Отмена", style: .cancel) { _ in completionHandler(false) })
+        alert.addAction(UIAlertAction(title: "Продолжить", style: .default) { _ in completionHandler(true) }); host.present(alert, animated: true)
+    }
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
         guard let id = pickerReply else { return }; pickerReply = nil
@@ -128,25 +149,87 @@ final class StudySupport: NSObject, WKScriptMessageHandler, UIDocumentPickerDele
 
 final class StudyPDFController: UIViewController {
     private let pdf = PDFView(), document: PDFDocument, key: String
+    private let pageLabel = UILabel(), track = StudyPageTrack()
     init(document: PDFDocument, key: String) { self.document = document; self.key = key; super.init(nibName: nil, bundle: nil) }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     override func viewDidLoad() {
         super.viewDidLoad(); view.backgroundColor = .systemBackground
         pdf.document = document; pdf.autoScales = true; pdf.displayDirection = .horizontal; pdf.displayMode = .singlePage; pdf.usePageViewController(true)
         pdf.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(pdf)
-        NSLayoutConstraint.activate([pdf.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),pdf.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),pdf.leadingAnchor.constraint(equalTo: view.leadingAnchor),pdf.trailingAnchor.constraint(equalTo: view.trailingAnchor)])
+        let controls = UIStackView(); controls.axis = .horizontal; controls.alignment = .center; controls.distribution = .fill; controls.spacing = 8
+        func control(_ symbol: String, _ label: String, _ action: Selector) -> UIButton { let button = UIButton(type: .system); button.setImage(UIImage(systemName: symbol), for: .normal); button.accessibilityLabel = label; button.addTarget(self, action: action, for: .touchUpInside); button.widthAnchor.constraint(equalToConstant: 44).isActive = true; button.heightAnchor.constraint(equalToConstant: 44).isActive = true; return button }
+        pageLabel.textAlignment = .center; pageLabel.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular); pageLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        controls.addArrangedSubview(control("chevron.left", "Предыдущая страница", #selector(previous))); controls.addArrangedSubview(control("minus.magnifyingglass", "Уменьшить", #selector(smaller))); controls.addArrangedSubview(pageLabel); controls.addArrangedSubview(control("plus.magnifyingglass", "Увеличить", #selector(larger))); controls.addArrangedSubview(control("chevron.right", "Следующая страница", #selector(nextPage)))
+        let footer = UIStackView(arrangedSubviews: [track, controls]); footer.axis = .vertical; footer.spacing = 0; footer.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(footer)
+        NSLayoutConstraint.activate([pdf.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),pdf.bottomAnchor.constraint(equalTo: footer.topAnchor),pdf.leadingAnchor.constraint(equalTo: view.leadingAnchor),pdf.trailingAnchor.constraint(equalTo: view.trailingAnchor),footer.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),footer.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 8),footer.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -8),track.heightAnchor.constraint(equalToConstant: 62)])
+        track.configure(count: document.pageCount)
+        track.onSeek = { [weak self] index in guard let self = self, let page = self.document.page(at: index) else { return }; self.pdf.go(to: page); self.savePage() }
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Готово", style: .done, target: self, action: #selector(closeReader))
-        let minus = UIBarButtonItem(title: "−", style: .plain, target: self, action: #selector(smaller)), plus = UIBarButtonItem(title: "+", style: .plain, target: self, action: #selector(larger))
-        navigationItem.rightBarButtonItems = [plus,minus]
-        toolbarItems = [UIBarButtonItem(title: "‹ Назад", style: .plain, target: self, action: #selector(previous)),UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),UIBarButtonItem(title: "Далее ›", style: .plain, target: self, action: #selector(nextPage))]; navigationController?.setToolbarHidden(false, animated: false)
         if let page = document.page(at: UserDefaults.standard.integer(forKey: "book-page-" + key)) { pdf.go(to: page) }
         NotificationCenter.default.addObserver(self, selector: #selector(savePage), name: .PDFViewPageChanged, object: pdf)
+        savePage()
     }
     deinit { NotificationCenter.default.removeObserver(self) }
-    @objc private func savePage() { if let page = pdf.currentPage { UserDefaults.standard.set(document.index(for: page), forKey: "book-page-" + key) } }
+    @objc private func savePage() { if let page = pdf.currentPage { let index = document.index(for: page); UserDefaults.standard.set(index, forKey: "book-page-" + key); pageLabel.text = "\(index + 1) / \(document.pageCount)"; track.setPage(index + 1) } }
     @objc private func closeReader() { savePage(); dismiss(animated: true) }
     @objc private func previous() { pdf.goToPreviousPage(nil) }
     @objc private func nextPage() { pdf.goToNextPage(nil) }
     @objc private func smaller() { pdf.zoomOut(nil) }
     @objc private func larger() { pdf.zoomIn(nil) }
+}
+
+final class StudyPageTrack: UIView {
+    private let slider = UISlider()
+    private var marks: [(Int, UILabel)] = []
+    private var count = 1
+    var onSeek: ((Int) -> Void)?
+    override init(frame: CGRect) { super.init(frame: frame); addSubview(slider); slider.minimumValue = 1; slider.isContinuous = true; slider.accessibilityLabel = "Страница книги"; slider.addTarget(self, action: #selector(seek), for: .valueChanged) }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    func configure(count: Int) {
+        self.count = max(1, count); slider.maximumValue = Float(max(2, count)); slider.isEnabled = count > 1
+        for (_, label) in marks { label.removeFromSuperview() }; marks = []
+        for percent in 1...10 { let page = max(1, Int((Double(count) * Double(percent) / 10).rounded())); if marks.contains(where: { $0.0 == page }) { continue }; let label = UILabel(); label.text = "•\n\(page)"; label.numberOfLines = 2; label.textAlignment = .center; label.font = .monospacedDigitSystemFont(ofSize: 9, weight: .regular); label.textColor = .secondaryLabel; addSubview(label); marks.append((page, label)) }; setNeedsLayout()
+    }
+    override func layoutSubviews() { super.layoutSubviews(); slider.frame = CGRect(x: 12, y: 0, width: max(1,bounds.width - 24), height: 36); let track = slider.trackRect(forBounds: slider.bounds); let first = slider.thumbRect(forBounds: slider.bounds, trackRect: track, value: slider.minimumValue).midX + slider.frame.minX; let last = slider.thumbRect(forBounds: slider.bounds, trackRect: track, value: slider.maximumValue).midX + slider.frame.minX; for (page,label) in marks { let fraction = count <= 1 ? 1 : CGFloat(page - 1) / CGFloat(count - 1); let x = first + (last - first) * fraction; label.frame = CGRect(x: min(max(0,x - 15),bounds.width - 30), y: 33, width: 30, height: 28) } }
+    func setPage(_ page: Int) { slider.value = Float(page); slider.accessibilityValue = "\(page) из \(count)" }
+    @objc private func seek() { let page = Int(slider.value.rounded()); setPage(page); onSeek?(page - 1) }
+}
+
+// WebKit renders Office locally; its print formatter supplies real paginated pages.
+// Cache that PDF beside the imported document so later openings are immediate.
+final class StudyWordController: UIViewController, WKNavigationDelegate {
+    private let url: URL, key: String
+    private let web = WKWebView(), spinner = UIActivityIndicatorView(style: .large)
+    private var converted = false
+    init(url: URL, key: String) { self.url = url; self.key = key; super.init(nibName: nil, bundle: nil) }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    override func viewDidLoad() {
+        super.viewDidLoad(); view.backgroundColor = .systemBackground
+        web.navigationDelegate = self; web.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(web)
+        NSLayoutConstraint.activate([web.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),web.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),web.leadingAnchor.constraint(equalTo: view.leadingAnchor),web.trailingAnchor.constraint(equalTo: view.trailingAnchor)])
+        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Готово", style: .done, target: self, action: #selector(closeReader))
+        spinner.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(spinner); NSLayoutConstraint.activate([spinner.centerXAnchor.constraint(equalTo: view.centerXAnchor),spinner.centerYAnchor.constraint(equalTo: view.centerYAnchor)]); spinner.startAnimating()
+    }
+    override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); guard !converted else { return }; converted = true; let cache = url.appendingPathExtension("reader.pdf"); if let document = PDFDocument(url: cache) { show(document); return }; web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent()) }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.render() } }
+    private func render() {
+        let renderer = StudyWordPrintRenderer(); renderer.addPrintFormatter(web.viewPrintFormatter(), startingAtPageAt: 0)
+        renderer.prepare(forDrawingPages: NSRange(location: 0, length: renderer.numberOfPages))
+        guard renderer.numberOfPages > 0 else { failed(); return }
+        let data = NSMutableData(); UIGraphicsBeginPDFContextToData(data, renderer.paperRect, nil)
+        for index in 0..<renderer.numberOfPages { UIGraphicsBeginPDFPage(); renderer.drawPage(at: index, in: UIGraphicsGetPDFContextBounds()) }; UIGraphicsEndPDFContext()
+        guard let document = PDFDocument(data: data as Data), document.pageCount > 0 else { failed(); return }
+        try? (data as Data).write(to: url.appendingPathExtension("reader.pdf"), options: .atomic); show(document)
+    }
+    private func show(_ document: PDFDocument) { spinner.stopAnimating(); let reader = StudyPDFController(document: document, key: key); reader.title = title; navigationController?.setViewControllers([reader], animated: false) }
+    private func failed() { spinner.stopAnimating(); let alert = UIAlertController(title: "Не удалось подготовить страницы", message: "Документ можно просматривать прокруткой на этом экране.", preferredStyle: .alert); alert.addAction(UIAlertAction(title: "Понятно", style: .default)); present(alert, animated: true) }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed() }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed() }
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) { decisionHandler(navigationAction.request.url?.isFileURL == true ? .allow : .cancel) }
+    @objc private func closeReader() { dismiss(animated: true) }
+}
+
+final class StudyWordPrintRenderer: UIPrintPageRenderer {
+    override var paperRect: CGRect { CGRect(x: 0, y: 0, width: 595.2, height: 841.8) }
+    override var printableRect: CGRect { paperRect.insetBy(dx: 32, dy: 32) }
 }

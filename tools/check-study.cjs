@@ -1,0 +1,55 @@
+// Run with PLAYWRIGHT_MODULE pointing at an installed Playwright package.
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const assert=require('node:assert/strict');
+const {zipSync,strToU8}=require('../dist/vendor/fflate.js');
+(async()=>{
+ const browser=await chromium.launch({headless:true,args:['--no-proxy-server'],executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+ try{
+ const page=await browser.newPage({viewport:{width:430,height:932},deviceScaleFactor:3,serviceWorkers:'block'});
+ await page.route('http://127.0.0.1:4173/**',async route=>{const path=require('node:path'),fs=require('node:fs');const url=new URL(route.request().url());const name=url.pathname==='/'?'index.html':url.pathname.slice(1);const file=path.join(__dirname,'../dist',name);const type={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/json'}[path.extname(file)];try{await route.fulfill({body:fs.readFileSync(file),contentType:type});}catch{await route.fulfill({status:404});}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:4173');
+ await page.evaluate(()=>{const day=(new Date().getDay()+6)%7;localStorage.setItem('ritm.schedule.v1',JSON.stringify([{id:'math',name:'Математика',day,start:600,end:645,color:0}]));});
+ await page.reload();await page.click('#open-homework');
+ assert.deepEqual(await page.locator('.day-navigation>button').evaluateAll(nodes=>nodes.map(n=>n.id)),['open-homework','open-calendar','open-books','open-settings']);
+ assert.equal(await page.locator('#open-homework svg').count(),1);
+ await page.fill('#hw-text','Решить задания 1–5');
+ assert.match(await page.locator('#hw-due').innerText(),/^К /);
+ const upload=page.waitForEvent('filechooser');await page.getByRole('button',{name:'Файлы',exact:true}).click();await (await upload).setFiles({name:'задание.txt',mimeType:'text/plain',buffer:Buffer.from('Пример задания')});
+ await page.getByRole('button',{name:'Задать на следующий урок'}).click();
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('blessroom.study.v1')).homework.length===1);
+ await page.click('#study-close');await page.reload();await page.click('#open-homework');
+ assert.match(await page.locator('.homework-list').innerText(),/Решить задания 1–5/);
+ assert.match(await page.locator('.homework-list').innerText(),/задание.txt/);
+ await page.getByRole('button',{name:'Готово',exact:true}).click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('blessroom.study.v1')).homework[0].done);
+ await page.click('#study-close');const beforeSwipe=await page.locator('#week-range').innerText();await page.mouse.move(260,600);await page.mouse.down();await page.mouse.move(234,601,{steps:5});await page.waitForTimeout(200);await page.mouse.up();await page.waitForTimeout(300);assert.notEqual(await page.locator('#week-range').innerText(),beforeSwipe);
+ await page.click('#open-books');assert.equal(await page.locator('details,summary').count(),0);
+ assert.doesNotMatch(await page.locator('#study-body').innerText(),/PDF|хранятся|EPUB/);
+ const fb2=Buffer.from('<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><body><section><title><p>Первая глава</p></title>'+('<p>Учебный текст и пример для чтения. </p>'.repeat(150))+'</section><section><p>Вторая глава</p></section></body></FictionBook>');
+ const picker=page.waitForEvent('filechooser');await page.getByRole('button',{name:'Добавить учебник: Математика'}).click();await (await picker).setFiles({name:'Учебник.fb2',mimeType:'application/xml',buffer:fb2});
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('blessroom.study.v1')).books.length===1);
+ assert.match(await page.locator('.book-count').innerText(),/1/);
+ const rowLayout=await page.locator('.book-row').evaluate(row=>[...row.children].map(n=>({top:n.getBoundingClientRect().top,bottom:n.getBoundingClientRect().bottom})));assert.ok(Math.max(...rowLayout.map(n=>n.top))<Math.min(...rowLayout.map(n=>n.bottom)));
+ await page.screenshot({path:'library-preview.png'});await page.getByRole('button',{name:'Учебник.fb2',exact:true}).click();
+ await page.waitForFunction(()=>Number(document.getElementById('reader-seek').max)>2);
+ const first=await page.locator('#reader-progress').innerText();await page.click('#reader-next');assert.notEqual(await page.locator('#reader-progress').innerText(),first);
+ const chosen=await page.locator('#reader-seek').evaluate(n=>{n.value=Math.max(2,Math.floor(Number(n.max)*.57));n.dispatchEvent(new Event('input',{bubbles:true}));return n.value;});assert.ok((await page.locator('#reader-progress').innerText()).startsWith(chosen+' /'));
+ await page.click('#reader-larger');await page.waitForTimeout(100);await page.click('#reader-close');
+ const epub=zipSync({'META-INF/container.xml':strToU8('<container><rootfiles><rootfile full-path="OEBPS/package.opf"/></rootfiles></container>'),'OEBPS/package.opf':strToU8('<package><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="one"/></spine></package>'),'OEBPS/one.xhtml':strToU8('<html><body><h1>EPUB пример</h1><p>'+('Страница учебника. '.repeat(100))+'</p><script>parent.hacked=true</script><img src="https://example.com/tracker.png"/></body></html>')});
+ const picker2=page.waitForEvent('filechooser');await page.getByRole('button',{name:'Добавить учебник: Математика'}).click();await (await picker2).setFiles({name:'Пример.epub',mimeType:'application/epub+zip',buffer:Buffer.from(epub)});
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('blessroom.study.v1')).books.length===2);await page.getByRole('button',{name:'Пример.epub',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('#reader-content iframe')?.contentDocument?.body?.textContent.includes('EPUB пример'));
+ assert.equal(await page.evaluate(()=>window.hacked),undefined);
+ assert.equal(await page.locator('#reader-content iframe').contentFrame().locator('script,img').count(),0);
+ await page.click('#reader-close');
+ const docx=zipSync({'word/document.xml':strToU8('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+('<w:p><w:r><w:t>Word пример документа</w:t></w:r></w:p>'.repeat(150))+'</w:body></w:document>')});
+ const picker3=page.waitForEvent('filechooser');await page.getByRole('button',{name:'Добавить учебник: Математика'}).click();await (await picker3).setFiles({name:'Документ.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(docx)});
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('blessroom.study.v1')).books.length===3);await page.getByRole('button',{name:'Документ.docx',exact:true}).click();await page.waitForFunction(()=>Number(document.getElementById('reader-seek').max)>1);assert.match(await page.locator('#reader-content iframe').contentFrame().locator('body').innerText(),/Word пример/);await page.click('#reader-close');await page.click('#study-close');
+ await page.click('#open-settings');await page.locator('.notification-setting input').click();await page.waitForFunction(()=>document.getElementById('study-status').textContent.includes('iOS'));
+ const downloadEvent=page.waitForEvent('download');await page.getByRole('button',{name:'Экспорт расписания',exact:true}).click();const download=await downloadEvent;assert.match(download.suggestedFilename(),/^Blessroom-.*\.json$/);const snapshot=JSON.parse(require('node:fs').readFileSync(await download.path(),'utf8'));assert.equal(snapshot.lessons[0].name,'Математика');
+ const importEvent=page.waitForEvent('filechooser');await page.getByRole('button',{name:'Импорт расписания',exact:true}).click();page.once('dialog',d=>d.accept());await(await importEvent).setFiles({name:'schedule.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...snapshot,lessons:[{...snapshot.lessons[0],name:'Физика'}]}))});await page.waitForFunction(()=>JSON.parse(localStorage.getItem('ritm.schedule.v1'))[0].name==='Физика');assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('blessroom.study.v1')).books.length),3);await page.click('#study-close');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await page.screenshot({path:'study-preview.png'});
+ assert.deepEqual(errors,[]);console.log('PASS: toolbar order/icons, 26px slow swipe, homework, inline library controls, FB2/EPUB/DOCX reading, global page slider, schedule export/import and mobile layout.');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1);});
