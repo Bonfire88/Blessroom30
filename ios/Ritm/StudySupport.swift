@@ -49,19 +49,28 @@ final class StudySupport: NSObject, WKScriptMessageHandler, WKUIDelegate, UIDocu
                     var config = PHPickerConfiguration(); config.filter = .images; config.selectionLimit = 0
                     let picker = PHPickerViewController(configuration: config); picker.delegate = self; host.present(picker, animated: true)
                 } else {
-                    let types: [UTType] = data["kind"] as? String == "book" ? [.pdf, .epub, UTType(filenameExtension: "fb2") ?? .xml, UTType(filenameExtension: "doc") ?? .data, UTType(filenameExtension: "docx") ?? .data] : data["kind"] as? String == "schedule" ? [.json] : [.item]
+                    let types: [UTType] = data["kind"] as? String == "book" ? [.pdf, .epub, UTType(filenameExtension: "fb2") ?? .xml, UTType(filenameExtension: "doc") ?? .data, UTType(filenameExtension: "docx") ?? .data] : data["kind"] as? String == "schedule" ? [.json, .zip] : [.item]
                     let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
                     picker.allowsMultipleSelection = data["kind"] as? String != "schedule"; picker.delegate = self; host.present(picker, animated: true)
                 }
-            case "exportSchedule":
-                guard exportReply == nil, let host = presenter, let json = data["json"] as? String, let bytes = json.data(using: .utf8), bytes.count <= 2_097_152,
-                      let filename = data["filename"] as? String, filename.range(of: #"^Blessroom-[0-9]{4}-[0-9]{2}-[0-9]{2}\.json$"#, options: .regularExpression) != nil else { reply(id, error: "Не удалось экспортировать расписание."); return }
+            case "exportSchedule", "exportFile":
+                let bytes = (data["base64"] as? String).flatMap { Data(base64Encoded: $0) } ?? (data["json"] as? String)?.data(using: .utf8)
+                guard exportReply == nil, let host = presenter, let bytes = bytes, bytes.count <= 536_870_912,
+                      let filename = data["filename"] as? String, filename.range(of: #"^Blessroom-[0-9]{4}-[0-9]{2}-[0-9]{2}(-homework|-all)?\.(json|zip)$"#, options: .regularExpression) != nil else { reply(id, error: "Не удалось экспортировать файл."); return }
                 let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                 let url = directory.appendingPathComponent(filename); try bytes.write(to: url, options: .atomic)
                 exportDirectory = directory; exportReply = id
                 let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true); picker.delegate = self; host.present(picker, animated: true)
             case "paste": reply(id, UIPasteboard.general.string ?? "")
+            case "openURL":
+                guard let raw = data["url"] as? String, let url = URL(string: raw), ["https", "http"].contains(url.scheme?.lowercased() ?? "") else { reply(id, error: "Некорректная ссылка."); return }
+                UIApplication.shared.open(url, options: [:]) { opened in self.reply(id, opened, error: opened ? nil : "Не удалось открыть ссылку.") }
+            case "write":
+                guard let name = data["name"] as? String, name.count <= 500, let encoded = data["base64"] as? String, let bytes = Data(base64Encoded: encoded), bytes.count <= 104_857_600 else { reply(id, error: "Не удалось восстановить файл."); return }
+                let ext = (name as NSString).pathExtension.filter { $0.isLetter || $0.isNumber }.prefix(12)
+                let key = UUID().uuidString + (ext.isEmpty ? "" : "." + String(ext))
+                try bytes.write(to: files.appendingPathComponent(key), options: .atomic); reply(id, ["id":key,"name":name])
             case "thumbnail":
                 guard let fileId = data["fileId"] as? String, let url = file(fileId), let image = UIImage(contentsOfFile: url.path) else { reply(id, error: "Не удалось открыть фото."); return }
                 let scale = min(128 / max(1,image.size.width),128 / max(1,image.size.height)), size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
@@ -131,14 +140,15 @@ final class StudySupport: NSObject, WKScriptMessageHandler, WKUIDelegate, UIDocu
             center.getNotificationSettings { settings in
                 guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { self.reply(id, error: "Разреши уведомления в настройках iPhone."); return }
                 let formatter = ISO8601DateFormatter(); formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-                let items = (data["items"] as? [[String: String]] ?? []).sorted { ($0["date"] ?? "") < ($1["date"] ?? "") }
+                let items = (data["requests"] as? [[String: Any]] ?? []).sorted { ($0["date"] as? String ?? "") < ($1["date"] as? String ?? "") }
                 let group = DispatchGroup(), lock = NSLock(); var failure: String?
                 for item in items.prefix(60) {
-                    guard let key = item["id"], let raw = item["date"], let due = formatter.date(from: raw), due > Date(), let fire = Calendar.current.date(byAdding: .day, value: -2, to: due) else { continue }
-                    let lateKey = "homework-notified-" + key + "-" + raw
-                    if fire <= Date() && UserDefaults.standard.bool(forKey: lateKey) { continue }
-                    let content = UNMutableNotificationContent(); content.title = "ДЗ · " + (item["subject"] ?? "Урок"); content.body = item["text"].flatMap { $0.isEmpty ? nil : $0 } ?? "Открой задание и вложения в Blessroom"; content.sound = .default
-                    let trigger: UNNotificationTrigger = fire <= Date() ? UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false) : UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year,.month,.day,.hour,.minute], from: fire), repeats: false)
+                    guard let key = item["id"] as? String, let raw = item["date"] as? String, let fire = formatter.date(from: raw) else { continue }
+                    let immediate = item["immediate"] as? Bool == true, lateKey = "homework-notified-" + (item["lateToken"] as? String ?? key)
+                    if immediate && UserDefaults.standard.bool(forKey: lateKey) { continue }
+                    if !immediate && fire <= Date() { continue }
+                    let content = UNMutableNotificationContent(); content.title = item["title"] as? String ?? "ДЗ"; content.body = item["body"] as? String ?? "Открой задание в Blessroom"; content.sound = .default
+                    let trigger: UNNotificationTrigger = immediate ? UNTimeIntervalNotificationTrigger(timeInterval: max(1,fire.timeIntervalSinceNow), repeats: false) : UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year,.month,.day,.hour,.minute,.second], from: fire), repeats: false)
                     group.enter(); center.add(UNNotificationRequest(identifier: "homework-" + key, content: content, trigger: trigger)) { error in
                         if let error = error { lock.lock(); failure = error.localizedDescription; lock.unlock() }
                         else { UserDefaults.standard.set(true, forKey: lateKey) }

@@ -17,6 +17,22 @@
     const rules=typeof module!=='undefined'?require('./schedule.js'):root.Schedule;
     const clean=rules.read(JSON.stringify(list));if(clean.length!==list.length)throw new Error('В файле есть некорректные или пересекающиеся уроки.');return clean;
   }
-  const api={nextLesson,reminderDate,pageMarks,importSchedule};
+  const defaultReminders={leadEnabled:true,leadValue:2,leadUnit:'day',repeatEnabled:false,repeatValue:1,repeatUnit:'day',quietLessons:false};
+  function reminderSettings(value={}){return {leadEnabled:value.leadEnabled!==false,leadValue:Math.max(1,Math.min(30,Math.round(Number(value.leadValue)||2))),leadUnit:value.leadUnit==='hour'?'hour':'day',repeatEnabled:value.repeatEnabled===true,repeatValue:Math.max(1,Math.min(168,Math.round(Number(value.repeatValue)||1))),repeatUnit:value.repeatUnit==='hour'?'hour':'day',quietLessons:value.quietLessons===true};}
+  function splitLinks(value){
+    const links=[],seen=new Set();const text=String(value||'').replace(/(?:https?:\/\/|www\.)[^\s<>"']+/gi,raw=>{let value=raw.replace(/[.,!?;:»]+$/u,'');while(value.endsWith(')')&&(value.match(/\)/g)||[]).length>(value.match(/\(/g)||[]).length)value=value.slice(0,-1);try{const url=new URL(/^www\./i.test(value)?'https://'+value:value);if(!['http:','https:'].includes(url.protocol))return raw;if(!seen.has(url.href)){seen.add(url.href);links.push({url:url.href,label:value});}return raw.slice(value.length);}catch{return raw;}}).replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();return {text,links};
+  }
+  function notificationPlan(homework,lessons,options,now=new Date(),limit=60){
+    const p=reminderSettings(options),requests=[],seen=new Set();
+    function advance(date,value,unit){const next=new Date(date);if(unit==='day')next.setDate(next.getDate()+value);else next.setHours(next.getHours()+value);return next;}
+    function outsideClass(value){let date=new Date(value);if(!p.quietLessons)return date;for(let i=0;i<lessons.length+1;i++){const minute=date.getHours()*60+date.getMinutes(),day=(date.getDay()+6)%7,l=lessons.find(l=>l.day===day&&l.start<=minute&&minute<l.end);if(!l)return date;date.setHours(Math.floor(l.end/60),l.end%60,0,0);}return date;}
+    for(const h of homework){if(h.done)continue;const due=new Date(h.date);if(!Number.isFinite(+due)||due<=now)continue;const first=p.leadEnabled?advance(due,-p.leadValue,p.leadUnit):due,lateToken=`${h.id}:${h.date}:${p.leadEnabled?p.leadValue+p.leadUnit:'start'}:late`;
+      function add(date,immediate=false){const fire=outsideClass(date);if(fire>due||fire<=now)return;const token=immediate?lateToken:`${h.id}:${h.date}:${fire.toISOString()}`;if(seen.has(token))return;seen.add(token);requests.push({id:token,date:fire.toISOString(),title:'ДЗ · '+h.subject,body:h.text||'Открой задание и вложения в Blessroom',immediate,token,lateToken});}
+      if(first<=now)add(new Date(+now+1500),true);else add(first);
+      if(p.repeatEnabled){let fire=advance(first,p.repeatValue,p.repeatUnit);let guard=0;while(fire<=now&&guard++<1000)fire=advance(fire,p.repeatValue,p.repeatUnit);for(let i=0;fire<=due&&i<1000;i++,fire=advance(fire,p.repeatValue,p.repeatUnit))add(fire);}
+    }
+    return requests.sort((a,b)=>new Date(a.date)-new Date(b.date)).slice(0,limit);
+  }
+  const api={nextLesson,reminderDate,pageMarks,importSchedule,defaultReminders,reminderSettings,splitLinks,notificationPlan};
   if(typeof module!=='undefined')module.exports=api;else root.StudyRules=api;
 })(typeof window==='undefined'?globalThis:window);

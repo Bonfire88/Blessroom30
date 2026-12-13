@@ -159,13 +159,11 @@
   async function changeDay(direction){
     if(dayTransition||document.querySelector('dialog[open]'))return;
     dayTransition=true;cancelHold();suppressClickUntil=Date.now()+100;motionBusy(true);
-    const outgoing=grid.cloneNode(true);outgoing.removeAttribute('id');outgoing.classList.add('day-snapshot');outgoing.setAttribute('aria-hidden','true');outgoing.inert=true;
-    scroller.append(outgoing);showDate(shiftDate(viewDate,direction));
-    const width=scroller.clientWidth,options={duration:reducedMotion()?0:75,easing:'cubic-bezier(.2,.75,.3,1)',fill:'both'};
-    const oldAnimation=outgoing.animate([{transform:'translate3d(0,0,0)'},{transform:`translate3d(${-direction*width}px,0,0)`}],options);
-    const newAnimation=grid.animate([{transform:`translate3d(${direction*width}px,0,0)`},{transform:'translate3d(0,0,0)'}],options);
-    await Promise.all([oldAnimation.finished.catch(()=>{}),newAnimation.finished.catch(()=>{})]);
-    outgoing.remove();oldAnimation.cancel();newAnimation.cancel();dayTransition=false;motionBusy(false);
+    const options={duration:reducedMotion()?0:35,easing:'ease-out',fill:'forwards'};
+    const exit=grid.animate([{transform:'translate3d(0,0,0)',opacity:1},{transform:`translate3d(${-direction*18}px,0,0)`,opacity:0}],options);
+    await exit.finished.catch(()=>{});showDate(shiftDate(viewDate,direction));
+    const enter=grid.animate([{transform:`translate3d(${direction*18}px,0,0)`,opacity:0},{transform:'translate3d(0,0,0)',opacity:1}],{...options,duration:reducedMotion()?0:40});exit.cancel();
+    await enter.finished.catch(()=>{});enter.cancel();dayTransition=false;motionBusy(false);
   }
   swipeSurface.addEventListener('pointerdown',event=>{
     if(!event.isPrimary||event.button!==0||dayTransition||document.querySelector('dialog[open]')||event.target.closest('input,select,textarea,.day-navigation button'))return;

@@ -5,6 +5,8 @@
   const temporaryFiles=new Map();
   const uid=()=>crypto.randomUUID(), dateLabel=d=>new Date(d).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
   try {Object.assign(state,JSON.parse(native?.getStudy?.()||localStorage.getItem('blessroom.study.v1')||'{}'));}catch{}
+  state.reminders=StudyRules.reminderSettings(state.reminders);
+  let restoring=false;
   function lessons(){return Schedule.read(native?native.getSchedule():localStorage.getItem('ritm.schedule.v1'));}
   function subjects(){return [...new Set([...lessons().map(l=>l.name),...state.books.map(b=>b.subject)])].sort((a,b)=>a.localeCompare(b,'ru'));}
   function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
@@ -15,13 +17,13 @@
   function request(action,data={}){return new Promise((resolve,reject)=>{const id=uid();callbacks.set(id,{resolve,reject});window.webkit.messageHandlers.study.postMessage({id,action,...data});});}
   async function save(){const value=JSON.stringify(state);if(native?.saveStudy)native.saveStudy(value);else localStorage.setItem('blessroom.study.v1',value);await syncNotifications().catch(report);}
   let notificationQueue=Promise.resolve();
-  function syncNotifications(){if(!native)return Promise.resolve();const data={enabled:state.notifications,items:state.homework.filter(h=>!h.done).map(h=>({id:h.id,subject:h.subject,text:h.text,date:h.date}))};const result=notificationQueue.catch(()=>{}).then(()=>request('notifications',data));notificationQueue=result;return result;}
+  function syncNotifications(){if(!native)return Promise.resolve();const data={enabled:state.notifications,requests:state.notifications?StudyRules.notificationPlan(state.homework,lessons(),state.reminders):[]};const result=notificationQueue.catch(()=>{}).then(()=>request('notifications',data));notificationQueue=result;return result;}
   async function database(){if(db)return db;db=await new Promise((resolve,reject)=>{const r=indexedDB.open('blessroom-files',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});return db;}
   async function stored(mode,id,value){const d=await database();return new Promise((resolve,reject)=>{const tx=d.transaction('files',mode==='get'?'readonly':'readwrite'),s=tx.objectStore('files');const r=mode==='get'?s.get(id):mode==='delete'?s.delete(id):s.put(value,id);tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);});}
   async function choose(kind){const files=await pickFiles(kind);for(const f of files)temporaryFiles.set(f.id,f);return files;}
   async function pickFiles(kind){
     if(native)return request('choose',{kind});
-    return new Promise(resolve=>{const input=el('input');input.type='file';input.multiple=kind!=='schedule';input.accept=kind==='book'?'.pdf,.epub,.fb2,.doc,.docx':kind==='schedule'?'.json':kind==='photo'?'image/*':'';input.hidden=true;document.body.append(input);input.oncancel=()=>{input.remove();resolve([]);};input.onchange=async()=>{try{const files=[];for(const f of input.files){const id=uid();await stored('put',id,f);files.push({id,name:f.name,type:f.type});}resolve(files);}catch(e){report(e);resolve([]);}finally{input.remove();}};input.click();});
+    return new Promise(resolve=>{const input=el('input');input.type='file';input.multiple=kind!=='schedule';input.accept=kind==='book'?'.pdf,.epub,.fb2,.doc,.docx':kind==='schedule'?'.json,.zip':kind==='photo'?'image/*':'';input.hidden=true;document.body.append(input);input.oncancel=()=>{input.remove();resolve([]);};input.onchange=async()=>{try{const files=[];for(const f of input.files){const id=uid();await stored('put',id,f);files.push({id,name:f.name,type:f.type});}resolve(files);}catch(e){report(e);resolve([]);}finally{input.remove();}};input.click();});
   }
   async function getFile(file){if(native){const data=await request('read',{fileId:file.id});const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));return new Blob([bytes]);}const blob=await stored('get',file.id);if(!blob)throw new Error('Файл не найден.');return blob;}
   async function removeFile(file){if(native)await request('remove',{fileId:file.id});else await stored('delete',file.id);}
@@ -69,7 +71,9 @@
     const now=new Date(),items=state.homework.filter(h=>hwMode==='date'?Schedule.dateKey(new Date(h.date))===hwDate:h.subject===hwSubject&&(hwArchive?new Date(h.date)<now:new Date(h.date)>=now)).sort((a,b)=>new Date(a.date)-new Date(b.date));
     for(const h of items){
       const card=el('article',undefined,'study-card'),title=el('div',undefined,'homework-heading'),status=el('span',undefined,`homework-status ${h.done?'done':'pending'}`);status.setAttribute('role','img');status.setAttribute('aria-label',h.done?'Выполнено':'Не выполнено');
-      title.append(status,el('strong',h.subject));card.append(title,el('p',`К ${dateLabel(h.date)}`,'study-muted'),el('p',h.text));for(const f of h.files)card.append(fileButton(f));
+      const extracted=StudyRules.splitLinks(h.text);title.append(status,el('strong',h.subject));card.append(title,el('p',`К ${dateLabel(h.date)}`,'study-muted'),el('p',extracted.text));
+      const media=el('div',undefined,'homework-media');for(const f of h.files)media.append(fileButton(f));if(h.files.length)card.append(media);
+      if(extracted.links.length){const links=el('div',undefined,'homework-links');for(const link of extracted.links){const a=el('a',link.label);a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';if(native)a.onclick=event=>{event.preventDefault();request('openURL',{url:link.url}).catch(report);};links.append(a);}card.append(links);}
       const row=el('div',undefined,'study-row homework-actions'),done=button('Выполнено',async()=>{h.done=!h.done;await save();showHomework();});done.setAttribute('aria-pressed',String(h.done));
       row.append(done,iconButton('edit',`Изменить ДЗ: ${h.subject}`,()=>homeworkForm(h)),iconButton('trash',`Удалить ДЗ: ${h.subject}`,async()=>{if(!confirm('Удалить это домашнее задание?'))return;state.homework=state.homework.filter(x=>x.id!==h.id);await save();for(const f of h.files)await removeFile(f);showHomework();}));card.append(row);list.append(card);
     }
@@ -87,25 +91,60 @@
       const upload=iconButton('plus',`Добавить учебник: ${name}`,async()=>{const files=await choose('book');const accepted=[];let invalid=false;for(const f of files){if(!/\.(pdf|epub|fb2|doc|docx)$/i.test(f.name)){await removeFile(f);invalid=true;}else accepted.push({...f,subject:name});}state.books.push(...accepted);await save();showBooks();if(invalid)report(new Error('Этот файл не удалось добавить как учебник.'));});
       heading.append(el('h3',name));section.append(heading);
       for(const [index,b] of books.entries()){const row=el('div',undefined,'book-row');row.append(button(b.name,()=>openFile(b,true)),iconButton('trash',`Удалить ${b.name}`,async()=>{if(!confirm(`Удалить «${b.name}»?`))return;state.books=state.books.filter(x=>x.id!==b.id);await save();await removeFile(b);showBooks();}));row.append(index===books.length-1?upload:el('span'));section.append(row);}
-      if(!books.length){const row=el('div',undefined,'book-row empty-books');row.append(el('span','Учебников пока нет','study-muted'),el('span'),upload);section.append(row);}
+      if(!books.length){const row=el('div',undefined,'book-row empty-books');row.append(el('span','Учебников пока нет','study-muted'),iconButton('trash',`Убрать предмет: ${name}`,async()=>{state.librarySubjects=state.librarySubjects.filter(subject=>subject!==name);await save();showBooks();}),upload);section.append(row);}
       body.append(section);
     }
   }
   function iconButton(icon,label,fn){const b=button('',fn);b.classList.add('icon-button');b.setAttribute('aria-label',label);b.title=label;const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',icon==='edit'?'M15 4l5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14z':icon==='trash'?'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7':'M12 5v14M5 12h14');svg.append(path);b.append(svg);return b;}
   async function showSettings(){
-    openPanel('Настройки');const label=el('label',undefined,'study-card notification-setting'),toggle=el('input');toggle.type='checkbox';toggle.checked=state.notifications;label.append(toggle,document.createTextNode('Напоминать о ДЗ за двое суток'));$('study-body').append(label,el('p','Время напоминания — время начала урока, на два календарных дня раньше. Если осталось меньше двух суток, напоминание придёт сразу. Выполненные задания не напоминаются.','study-muted'));
-    toggle.onchange=async()=>{try{if(!native)throw new Error('Фоновые уведомления доступны в iOS-приложении.');if(toggle.checked){const granted=await request('authorize');if(!granted)throw new Error('Уведомления запрещены. Разреши их в настройках iPhone → Blessroom.');}state.notifications=toggle.checked;await save();report({message:state.notifications?'Напоминания включены.':'Напоминания выключены.'});}catch(e){toggle.checked=state.notifications;report(e);}};
-    const section=el('section',undefined,'study-card');section.append(el('h3','Расписание'),button('Экспорт расписания',async()=>{
-      const json=JSON.stringify({format:'blessroom.schedule',version:1,exportedAt:new Date().toISOString(),lessons:lessons()},null,2),filename=`Blessroom-${Schedule.dateKey(new Date())}.json`;
-      if(native){await request('exportSchedule',{filename,json});return;}
-      const url=URL.createObjectURL(new Blob([json],{type:'application/json'})),link=el('a');link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-    }),button('Импорт расписания',async()=>{
-      const files=await choose('schedule');if(!files.length)return;try{const imported=StudyRules.importSchedule(await (await getFile(files[0])).text());if(!confirm(`Заменить расписание? В файле ${imported.length} занятий. Домашние задания и учебники сохранятся.`))return;document.dispatchEvent(new CustomEvent('blessroom-import-schedule',{detail:imported}));report({message:'Расписание импортировано.'});}finally{for(const f of files){await removeFile(f);temporaryFiles.delete(f.id);}}
-    }));$('study-body').append(section);
+    resetPanel('Настройки');const body=$('study-body'),label=el('label',undefined,'study-card notification-setting'),toggle=el('input');toggle.type='checkbox';toggle.checked=state.notifications;toggle.id='reminder-master';label.append(toggle,document.createTextNode('Напоминать о домашнем задании'));body.append(label);
+    const options=el('fieldset',undefined,'reminder-options');options.hidden=!state.notifications;options.disabled=!state.notifications;
+    function preference(key,labelText){const label=el('label',undefined,'notification-setting'),input=el('input');input.type='checkbox';input.checked=state.reminders[key];input.id='reminder-'+key;label.append(input,document.createTextNode(labelText));options.append(label);return input;}
+    function values(key,unitKey,checkbox){const row=el('div',undefined,'reminder-values'),number=el('input'),unit=el('select');number.type='number';number.min='1';number.max=key==='leadValue'?'30':'168';number.step='1';number.value=state.reminders[key];number.setAttribute('aria-label',key==='leadValue'?'За сколько до урока':'Интервал напоминаний');
+      for(const [value,text] of [['hour','час'],['day',key==='leadValue'?'суток':'каждые сутки']]){const o=el('option',text);o.value=value;unit.append(o);}unit.value=state.reminders[unitKey];unit.setAttribute('aria-label',key==='leadValue'?'Единица времени до урока':'Единица интервала');row.append(number,unit);options.append(row);
+      const update=()=>{number.disabled=unit.disabled=!checkbox.checked;};update();checkbox.onchange=async()=>{state.reminders[checkbox.id.slice(9)]=checkbox.checked;update();await save();};
+      const changed=async()=>{state.reminders[key]=Number(number.value);state.reminders[unitKey]=unit.value;state.reminders=StudyRules.reminderSettings(state.reminders);number.value=state.reminders[key];await save();};number.onchange=()=>changed().catch(report);unit.onchange=()=>changed().catch(report);
+    }
+    const lead=preference('leadEnabled','Начинать заранее');values('leadValue','leadUnit',lead);
+    const repeat=preference('repeatEnabled','Повторять напоминания');values('repeatValue','repeatUnit',repeat);
+    const quiet=preference('quietLessons','Не присылать напоминания во время занятий');quiet.onchange=()=>{state.reminders.quietLessons=quiet.checked;save().catch(report);};body.append(options);
+    toggle.onchange=async()=>{try{if(toggle.checked){if(!native)throw new Error('Напоминания доступны в iOS-приложении.');if(!await request('authorize'))throw new Error('Разреши уведомления в настройках iPhone → Blessroom.');}state.notifications=toggle.checked;await save();options.hidden=!state.notifications;options.disabled=!state.notifications;}catch(e){toggle.checked=state.notifications;report(e);}};
+    const transfer=el('div',undefined,'settings-transfer');transfer.append(button('Импорт',importBackup),button('Экспорт',showExport));body.append(transfer);
+  }
+  function bytesToBase64(bytes){let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary);}
+  async function deliverFile(filename,bytes,type){
+    if(native){await request('exportFile',{filename,base64:bytesToBase64(bytes)});return;}
+    const url=URL.createObjectURL(new Blob([bytes],{type})),link=el('a');link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  function showExport(){resetPanel('Экспорт');const options=el('div',undefined,'export-options');for(const [scope,label] of [['schedule','Экспорт расписания'],['homework','Экспорт расписания и ДЗ'],['all','Экспорт всего (в том числе настройки)']])options.append(button(label,()=>exportBackup(scope)));options.append(button('Назад',showSettings));$('study-body').append(options);}
+  async function exportBackup(scope){
+    report({message:'Подготовка экспорта…'});const date=Schedule.dateKey(new Date());
+    if(scope==='schedule'){const json=Schedule.exportSchedule(lessons()).json;await deliverFile(`Blessroom-${date}.json`,new TextEncoder().encode(json),'application/json');}
+    else{const layout=native?.getLayout?.()||localStorage.getItem('blessroom.layout.v1')||'time-first',bytes=await StudyBackup.create(scope,lessons(),state,layout,async id=>new Uint8Array(await(await getFile({id})).arrayBuffer()));await deliverFile(`Blessroom-${date}-${scope}.zip`,bytes,'application/zip');}
+    report({message:'Экспорт готов.'});
+  }
+  async function importBackup(){
+    const selected=await choose('schedule');if(!selected.length)return;
+    const created=[];let committed=false;
+    try{
+      const blob=await getFile(selected[0]),bytes=new Uint8Array(await blob.arrayBuffer());
+      if(bytes[0]!==80||bytes[1]!==75){const imported=StudyRules.importSchedule(new TextDecoder().decode(bytes));if(!confirm(`Заменить расписание? В файле ${imported.length} занятий. ДЗ и учебники сохранятся.`))return;document.dispatchEvent(new CustomEvent('blessroom-import-schedule',{detail:imported}));report({message:'Расписание импортировано.'});return;}
+      const {manifest:m,archive}=StudyBackup.open(bytes);if(!confirm(m.scope==='all'?'Заменить расписание, ДЗ, библиотеку и настройки данными из копии?':'Заменить расписание и ДЗ данными из копии? Учебники и настройки сохранятся.'))return;
+      report({message:'Восстановление…'});const metadata=new Map([...m.homework.flatMap(h=>h.files),...m.books].map(f=>[f.id,f])),ids=new Map();
+      for(const entry of m.fileEntries){const original=metadata.get(entry.id);if(!original)continue;const content=archive[entry.path];let record;if(native)record=await request('write',{name:original.name,base64:bytesToBase64(content)});else{record={id:uid(),name:original.name};await stored('put',record.id,new Blob([content],{type:original.type||'application/octet-stream'}));}created.push(record);ids.set(entry.id,record.id);}
+      const remap=f=>({...f,id:ids.get(f.id)}),homework=m.homework.map(h=>({...h,files:h.files.map(remap)}));
+      const previous=state;const next=m.scope==='all'?{homework,books:m.books.map(remap),librarySubjects:m.librarySubjects,notifications:m.settings.notifications,reminders:m.settings.reminders}:{...state,homework};
+      const json=JSON.stringify(next);if(native?.saveStudy)native.saveStudy(json);else localStorage.setItem('blessroom.study.v1',json);state=next;
+      restoring=true;try{document.dispatchEvent(new CustomEvent('blessroom-import-schedule',{detail:m.lessons}));}finally{restoring=false;}committed=true;
+      if(m.scope==='all'){if(native?.saveLayout)native.saveLayout(m.settings.layout);else localStorage.setItem('blessroom.layout.v1',m.settings.layout);if(state.notifications&&native)await request('authorize');}
+      await syncNotifications().catch(report);
+      const old=[...previous.homework.flatMap(h=>h.files),...(m.scope==='all'?previous.books:[])];const keep=new Set([...state.homework.flatMap(h=>h.files),...state.books].map(f=>f.id));for(const f of old)if(!keep.has(f.id))await removeFile(f).catch(()=>{});
+      showSettings();report({message:'Резервная копия восстановлена.'});
+    }finally{if(!committed)for(const f of created)await removeFile(f).catch(()=>{});for(const f of selected){await removeFile(f);temporaryFiles.delete(f.id);}}
   }
   $('open-homework').onclick=showHomework;$('open-books').onclick=showBooks;$('open-settings').onclick=()=>showSettings().catch(report);
   // Reschedule future due dates after edits to the weekly timetable.
-  document.addEventListener('blessroom-schedule-changed',async()=>{const schedule=lessons();for(const h of state.homework){if(h.done||new Date(h.date)<=new Date())continue;const l=schedule.find(l=>l.id===h.lessonId);if(!l)continue;const d=new Date(h.date);d.setDate(d.getDate()+l.day-Schedule.weekday(d));d.setHours(Math.floor(l.start/60),l.start%60,0,0);h.date=d.toISOString();h.subject=l.name;}try{await save();}catch(e){report(e);}});
+  document.addEventListener('blessroom-schedule-changed',async()=>{if(restoring)return;const schedule=lessons();for(const h of state.homework){if(h.done||new Date(h.date)<=new Date())continue;const l=schedule.find(l=>l.id===h.lessonId);if(!l)continue;const d=new Date(h.date);d.setDate(d.getDate()+l.day-Schedule.weekday(d));d.setHours(Math.floor(l.start/60),l.start%60,0,0);h.date=d.toISOString();h.subject=l.name;}try{await save();}catch(e){report(e);}});
   if(native)syncNotifications().catch(report);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&native)syncNotifications().catch(report);});
 
