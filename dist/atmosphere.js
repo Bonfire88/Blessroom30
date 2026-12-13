@@ -14,7 +14,6 @@
   }
   function draw(now){
     frame=requestAnimationFrame(draw);
-    if(now-last<33)return;
     const dt=last?Math.min((now-last)/1000,.08):0;last=now;
     context.clearRect(0,0,width,height);
     for(const flake of flakes){

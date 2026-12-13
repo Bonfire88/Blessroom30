@@ -15,7 +15,7 @@
   try{lessons=read(window.ritmNative?window.ritmNative.getSchedule():localStorage.getItem(KEY));}catch{storageAvailable=false;}
   let hour=76,viewDate=new Date(),calendarMonth=new Date(),pendingDate=new Date();
   function dateLabel(date,month=true){return date.toLocaleDateString('ru-RU',month?{day:'numeric',month:'long'}:{day:'numeric'});}
-  function persist(next){try{const json=JSON.stringify(next);if(window.ritmNative)window.ritmNative.saveSchedule(json);else localStorage.setItem(KEY,json);storageAvailable=true;}catch{storageAvailable=false;}lessons=next;if(!storageAvailable)showToast('Память недоступна. Изменения сохранятся до закрытия.');}
+  function persist(next){try{const json=JSON.stringify(next);if(window.ritmNative)window.ritmNative.saveSchedule(json);else localStorage.setItem(KEY,json);storageAvailable=true;}catch{storageAvailable=false;}lessons=next;document.dispatchEvent(new Event('blessroom-schedule-changed'));if(!storageAvailable)showToast('Память недоступна. Изменения сохранятся до закрытия.');}
   function newId(){if(crypto.randomUUID)return crypto.randomUUID();const bytes=crypto.getRandomValues(new Uint8Array(16));bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;return Array.from(bytes,(b,i)=>([4,6,8,10].includes(i)?'-':'')+b.toString(16).padStart(2,'0')).join('');}
   function element(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;}
   function motionBusy(busy){document.dispatchEvent(new CustomEvent('blessroom-motion',{detail:busy}));}
@@ -90,7 +90,7 @@
   let closing=false,drag=null;
   function closeEditor(){
     if(closing||!editor.open)return;closing=true;
-    const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:160;
+    const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:120;
     const exit=editor.animate([{transform:editor.style.transform||'translate3d(0,0,0)'},{transform:'translate3d(0,105%,0)'}],{duration,easing:'cubic-bezier(.3,0,.7,1)',fill:'forwards'});
     exit.finished.catch(()=>{}).then(()=>{editor.close();exit.cancel();editor.style.transform='';closing=false;motionBusy(false);});
   }
@@ -127,7 +127,7 @@
     dayTransition=true;cancelHold();suppressClickUntil=Date.now()+260;motionBusy(true);
     const outgoing=grid.cloneNode(true);outgoing.removeAttribute('id');outgoing.classList.add('day-snapshot');outgoing.setAttribute('aria-hidden','true');outgoing.inert=true;
     scroller.append(outgoing);showDate(shiftDate(viewDate,direction));
-    const width=scroller.clientWidth,options={duration:reducedMotion()?0:180,easing:'cubic-bezier(.2,.75,.3,1)',fill:'both'};
+    const width=scroller.clientWidth,options={duration:reducedMotion()?0:130,easing:'cubic-bezier(.2,.75,.3,1)',fill:'both'};
     const oldAnimation=outgoing.animate([{transform:'translate3d(0,0,0)'},{transform:`translate3d(${-direction*width}px,0,0)`}],options);
     const newAnimation=grid.animate([{transform:`translate3d(${direction*width}px,0,0)`},{transform:'translate3d(0,0,0)'}],options);
     await Promise.all([oldAnimation.finished.catch(()=>{}),newAnimation.finished.catch(()=>{})]);

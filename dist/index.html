@@ -14,6 +14,9 @@
   <link rel="stylesheet" href="./winter.css">
   <script src="./schedule.js" defer></script>
   <script src="./app.js" defer></script>
+  <script src="./vendor/fflate.js" defer></script>
+  <script src="./study-rules.js" defer></script>
+  <script src="./study.js" defer></script>
   <script src="./atmosphere.js" defer></script>
 </head>
 <body>
@@ -23,11 +26,10 @@
       <div class="brand" aria-label="Blessroom"><img src="./icon.svg" width="36" height="36" alt="">Blessroom<span class="brand-spark" aria-hidden="true">✦</span></div>
       
       
-      <button type="button" id="export-schedule" class="export-schedule" aria-label="Экспорт расписания"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>Экспорт</button>
       <div class="winter-trim" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </header>
     <main>
-      <section class="intro day-navigation" aria-label="Выбор дня"><button type="button" id="open-calendar" class="date-button" aria-label="Выбрать дату"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 11h16m-11 4h2m2 0h2m-6 3h2"/></svg><span id="week-range" aria-live="polite"></span></button></section>
+      <section class="intro day-navigation" aria-label="Выбор дня"><button type="button" id="open-settings" class="toolbar-button" aria-label="Настройки">⚙</button><button type="button" id="open-homework" class="toolbar-button" aria-label="Домашние задания">ДЗ</button><button type="button" id="open-calendar" class="date-button" aria-label="Выбрать дату"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 11h16m-11 4h2m2 0h2m-6 3h2"/></svg><span id="week-range" aria-live="polite"></span></button><button type="button" id="open-books" class="toolbar-button" aria-label="Учебники">▤</button></section>
       <section class="schedule-section" aria-label="Расписание выбранного дня">
         <div class="schedule-frame"><div class="schedule-scroll" id="schedule-scroll" tabindex="0" aria-label="Расписание выбранного дня"><div class="week-grid" id="week-grid"></div></div><div class="scroll-edge" aria-hidden="true"></div></div>
         
@@ -69,5 +71,13 @@
     </form>
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="undo">Отменить</button></div>
+  <dialog id="study-panel" class="study-panel" aria-labelledby="study-title">
+    <header class="study-heading"><h2 id="study-title"></h2><button type="button" id="study-close" class="close-button" aria-label="Закрыть">×</button></header>
+    <p id="study-status" role="status"></p><div id="study-body"></div>
+  </dialog>
+  <dialog id="book-reader" class="book-reader" aria-labelledby="reader-title">
+    <header class="study-heading"><h2 id="reader-title"></h2><button type="button" id="reader-close" class="close-button" aria-label="Закрыть книгу">×</button></header>
+    <div id="reader-content"></div><nav id="reader-controls" aria-label="Чтение"><button id="reader-prev" aria-label="Предыдущая страница">‹</button><button id="reader-smaller" aria-label="Уменьшить текст">А−</button><span id="reader-progress"></span><button id="reader-larger" aria-label="Увеличить текст">А+</button><button id="reader-next" aria-label="Следующая страница">›</button></nav>
+  </dialog>
 </body>
 </html>

@@ -4,7 +4,7 @@ import path from 'node:path';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const destination = path.join(root, 'ios', 'Ritm', 'web');
-const assets = ['index.html','winter.css','schedule.js','app.js','atmosphere.js','icon.svg','icon-192.png','icon-512.png','manifest.webmanifest'];
+const assets = ['index.html','winter.css','schedule.js','app.js','atmosphere.js','study.js','study-rules.js','vendor/fflate.js','vendor/fflate-LICENSE.txt','icon.svg','icon-192.png','icon-512.png','manifest.webmanifest'];
 await mkdir(destination, {recursive:true});
 // Retire the old generated banner from earlier local preparation runs.
 await rm(path.join(destination, 'assets', 'winter-cabin.png'), {force:true});
