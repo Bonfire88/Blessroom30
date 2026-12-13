@@ -28,6 +28,7 @@
     const shownDay=weekday(viewDate),isToday=dateKey(viewDate)===dateKey(today);
     grid.classList.add('single-day');
     const range=bounds(lessons.filter(l=>l.day===shownDay)); const headerHeight=parseFloat(getComputedStyle(grid).getPropertyValue('--day-header-height')); const height=Math.max(1,scroller.getBoundingClientRect().height-headerHeight); layout=Schedule.geometry(lessons.filter(l=>l.day===shownDay),range.start,range.end,height);hour=height*60/(range.end-range.start);
+    let study={};try{study=JSON.parse(window.ritmNative?.getStudy?.()||localStorage.getItem('blessroom.study.v1')||'{}');}catch{}
     grid.style.setProperty('--track-height',`${layout.height}px`);grid.style.setProperty('--hour',`${hour}px`);grid.replaceChildren();
     const corner=element('div','corner');corner.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>';grid.append(corner);
     const head=element('div',`day-header${isToday?' today':''}${shownDay===6?' weekend':''}`);
@@ -42,8 +43,15 @@
       const items=lessons.filter(item=>item.day===day).sort((a,b)=>a.start-b.start);
       for(const item of items){
         const size=layout.y(item.end)-layout.y(item.start);
-        const card=element('button',`lesson${size<40?' tiny':size<65?' compact':''}`);card.type='button';card.dataset.id=item.id;card.dataset.tone=item.color??tone(item.name);card.style.top=`${layout.y(item.start)+1}px`;card.style.height=`${Math.max(46,size-2)}px`;card.style.minHeight='0';card.setAttribute('aria-label',`${item.name}, ${time(item.start)}–${time(item.end)}. Удерживай для меню действий.`);
+        const card=element('article',`lesson${size<40?' tiny':size<65?' compact':''}`);card.tabIndex=0;card.setAttribute('role','group');card.dataset.id=item.id;card.dataset.tone=item.color??tone(item.name);card.style.top=`${layout.y(item.start)+1}px`;card.style.height=`${Math.max(46,size-2)}px`;card.style.minHeight='0';card.setAttribute('aria-label',`${item.name}, ${time(item.start)}–${time(item.end)}. Удерживай для меню действий.`);
         const timeText=element('span','lesson-time',`${time(item.start)} — ${time(item.end)}`),nameText=element('span','lesson-name',item.name);card.append(nameText,timeText);
+        const accessories=element('div','lesson-accessories'),shownDate=dateKey(viewDate);
+        const grade=(study.grades||[]).find(g=>g.lessonId===item.id&&g.date===shownDate);
+        function accessory(label,text,action){const b=element('button','lesson-accessory',text);b.type='button';b.setAttribute('aria-label',label);for(const type of ['pointerdown','keydown'])b.addEventListener(type,event=>event.stopPropagation());b.onclick=event=>{event.stopPropagation();cancelHold();action();};accessories.append(b);return b;}
+        if(grade)accessory(`Оценка ${grade.value}: ${item.name}`,grade.value,()=>document.dispatchEvent(new CustomEvent('blessroom-edit-grade',{detail:{lesson:item,date:shownDate}}))).classList.add('lesson-grade');
+        const homework=(study.homework||[]).filter(h=>dateKey(new Date(h.date))===shownDate&&(h.lessonId===item.id||h.subject===item.name&&new Date(h.date).getHours()*60+new Date(h.date).getMinutes()===item.start));
+        if(homework.length)accessory(`Посмотреть ДЗ: ${item.name}`,'Д/з',()=>document.dispatchEvent(new CustomEvent('blessroom-view-homework',{detail:{ids:homework.map(h=>h.id),date:shownDate}}))).classList.add('lesson-homework');
+        if(accessories.children.length){card.classList.add('has-accessories');card.append(accessories);}
         card.addEventListener('click',event=>{event.stopPropagation();if(Date.now()<suppressClickUntil)return;});
         card.addEventListener('pointerdown',event=>{if(event.button!==0)return;cancelHold();hold={card,item,x:event.clientX,y:event.clientY,pointer:event.pointerId,timer:setTimeout(()=>openActions(item,card),400)};});
         card.addEventListener('contextmenu',event=>event.preventDefault());
@@ -94,6 +102,7 @@
   $('context-edit').onclick=()=>{const item=contextItem;closeContext();openEditor(item.day,item.start,item,opener);};
   $('context-delete').onclick=()=>{const item=contextItem;closeContext();removeLesson(item);};
   $('context-homework').onclick=()=>{const item=contextItem;closeContext();document.dispatchEvent(new CustomEvent('blessroom-add-homework',{detail:{subject:item.name}}));};
+  $('context-grade').onclick=()=>{const item=contextItem;closeContext();document.dispatchEvent(new CustomEvent('blessroom-edit-grade',{detail:{lesson:item,date:dateKey(viewDate)}}));};
   $('context-move').onclick=()=>{
     $('context-buttons').hidden=true;const days=$('context-days');days.replaceChildren();days.hidden=false;
     fullDays.forEach((name,day)=>{const b=element('button','context-day',shortDays[day]);b.type='button';b.setAttribute('aria-label',name);b.disabled=day===contextItem.day;b.onclick=()=>{
@@ -151,6 +160,7 @@
   });
   window.addEventListener('storage',event=>{if(event.key!==KEY)return;lessons=read(event.newValue);undoItem=null;render();showToast('Расписание обновлено в другой вкладке');});
   document.addEventListener('blessroom-import-schedule',event=>{persist(event.detail);undoItem=null;render();showToast('Расписание импортировано');});
+  document.addEventListener('blessroom-study-changed',render);
   const calendar=$('calendar'),swipeSurface=document.documentElement;
   function showDate(date){viewDate=new Date(date.getFullYear(),date.getMonth(),date.getDate());render();}
   // Horizontal gestures switch days; vertical movement remains available to the browser.

@@ -16,8 +16,8 @@ for folder in folders:
                  and p.relative_to(root).as_posix() != "dist/styles.css")
 if "--manifest" in sys.argv:
     print(json.dumps([{"path": p.relative_to(root).as_posix(),
-                       "encoding": "base64" if p.suffix == ".png" else "utf-8",
-                       "content": base64.b64encode(p.read_bytes()).decode("ascii") if p.suffix == ".png" else p.read_text(encoding="utf-8")}
+                       "encoding": "base64" if p.suffix in (".png", ".ttf", ".woff2") else "utf-8",
+                       "content": base64.b64encode(p.read_bytes()).decode("ascii") if p.suffix in (".png", ".ttf", ".woff2") else p.read_text(encoding="utf-8")}
                       for p in sorted(files)], ensure_ascii=True))
     raise SystemExit(0)
 with ZipFile(destination, "w", ZIP_DEFLATED) as archive:

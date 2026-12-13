@@ -147,7 +147,7 @@ final class StudySupport: NSObject, WKScriptMessageHandler, WKUIDelegate, UIDocu
                     let immediate = item["immediate"] as? Bool == true, lateKey = "homework-notified-" + (item["lateToken"] as? String ?? key)
                     if immediate && UserDefaults.standard.bool(forKey: lateKey) { continue }
                     if !immediate && fire <= Date() { continue }
-                    let content = UNMutableNotificationContent(); content.title = item["title"] as? String ?? "ДЗ"; content.body = item["body"] as? String ?? "Открой задание в Blessroom"; content.sound = .default
+                    let content = UNMutableNotificationContent(); content.title = "Blessroom"; content.body = item["body"] as? String ?? "Открой задание в Blessroom"; content.sound = .default
                     let trigger: UNNotificationTrigger = immediate ? UNTimeIntervalNotificationTrigger(timeInterval: max(1,fire.timeIntervalSinceNow), repeats: false) : UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year,.month,.day,.hour,.minute,.second], from: fire), repeats: false)
                     group.enter(); center.add(UNNotificationRequest(identifier: "homework-" + key, content: content, trigger: trigger)) { error in
                         if let error = error { lock.lock(); failure = error.localizedDescription; lock.unlock() }
