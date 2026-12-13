@@ -19,18 +19,6 @@
   function newId(){if(crypto.randomUUID)return crypto.randomUUID();const bytes=crypto.getRandomValues(new Uint8Array(16));bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;return Array.from(bytes,(b,i)=>([4,6,8,10].includes(i)?'-':'')+b.toString(16).padStart(2,'0')).join('');}
   function element(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;}
   function motionBusy(busy){document.dispatchEvent(new CustomEvent('blessroom-motion',{detail:busy}));}
-  const exportError=()=>showToast('Не удалось экспортировать расписание. Попробуй ещё раз.');
-  window.addEventListener('blessroom-export-error',exportError);
-  $('export-schedule').addEventListener('click',()=>{
-    try{
-      const {filename,json}=Schedule.exportSchedule(lessons);
-      if(window.ritmNative?.exportSchedule){window.ritmNative.exportSchedule(filename,json);return;}
-      const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
-      const link=element('a');link.href=url;link.download=filename;
-      try{document.body.append(link);link.click();}
-      finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
-    }catch{exportError();}
-  });
   function haptic(){if(window.ritmNative?.haptic)window.ritmNative.haptic();else navigator.vibrate?.(15);}
   function tone(name){let n=0;for(const char of name.toLowerCase())n=(n*31+char.charCodeAt(0))>>>0;return n%5;}
   function render(){
@@ -39,14 +27,16 @@
     $('week-range').textContent=viewDate.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
     const shownDay=weekday(viewDate),isToday=dateKey(viewDate)===dateKey(today);
     grid.classList.add('single-day');
-    const range=bounds(lessons.filter(l=>l.day===weekday(viewDate))); const headerHeight=innerWidth<=600?46:62; const height=Math.max(120,scroller.clientHeight-headerHeight); hour=height*60/(range.end-range.start);
+    const range=bounds(lessons.filter(l=>l.day===shownDay)); const headerHeight=parseFloat(getComputedStyle(grid).getPropertyValue('--day-header-height')); const height=Math.max(1,scroller.getBoundingClientRect().height-headerHeight); hour=height*60/(range.end-range.start);
     grid.style.setProperty('--track-height',`${height}px`);grid.style.setProperty('--hour',`${hour}px`);grid.replaceChildren();
     const corner=element('div','corner');corner.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>';grid.append(corner);
     const head=element('div',`day-header${isToday?' today':''}${shownDay===6?' weekend':''}`);
     head.append(element('span','day-name',fullDays[shownDay]+(isToday?',':'')));if(isToday)head.append(element('span','today-label','сегодня'));head.setAttribute('aria-label',`${fullDays[shownDay]}, ${dateLabel(viewDate)}`);grid.append(head);
     const axis=element('div','time-axis');axis.setAttribute('aria-hidden','true');for(let minute=range.start;minute<range.end-15;minute+=60){const label=element('span','time-label',time(minute));label.style.top=`${(minute-range.start)/60*hour}px`;axis.append(label);}const lastLabel=element('span','time-label',time(range.end));lastLabel.style.top=`${height}px`;axis.append(lastLabel);grid.append(axis);
     for(const day of [shownDay]){
-      const track=element('div',`day-track${isToday?' today':''}${day===6?' weekend':''}`);track.dataset.day=day;track.tabIndex=0;track.setAttribute('role','group');track.setAttribute('aria-label',`${fullDays[day]}. Нажми Enter, чтобы добавить занятие.`);
+      const track=element('div',`day-track${isToday?' today':''}${day===6?' weekend':''}`);
+      for(let minute=range.start+30;minute<range.end;minute+=30){const line=element('i',`grid-line${(minute-range.start)%60===0?' major':''}`);line.setAttribute('aria-hidden','true');line.style.top=`${(minute-range.start)/60*hour}px`;track.append(line);}
+      track.dataset.day=day;track.tabIndex=0;track.setAttribute('role','group');track.setAttribute('aria-label',`${fullDays[day]}. Нажми Enter, чтобы добавить занятие.`);
       track.addEventListener('click',event=>{if(event.target.closest('.lesson')||Date.now()<suppressClickUntil)return;const y=event.clientY-track.getBoundingClientRect().top;openEditor(day,Math.min(1380,Math.max(0,Math.round((range.start+y/hour*60)/15)*15)),null,track);});
       track.addEventListener('keydown',event=>{if(event.target!==track)return;if(event.key==='Enter'||event.key===' '){event.preventDefault();openEditor(day,540,null,track);}});
       const items=lessons.filter(item=>item.day===day).sort((a,b)=>a.start-b.start);
