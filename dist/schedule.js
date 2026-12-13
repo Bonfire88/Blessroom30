@@ -18,10 +18,18 @@
   const weekday = date => (date.getDay()+6)%7;
   const shiftDate = (date,days) => new Date(date.getFullYear(),date.getMonth(),date.getDate()+days);
   const dateKey = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-  function exportSchedule(lessons,now=new Date()){
-    const snapshot={format:'blessroom.schedule',version:1,exportedAt:now.toISOString(),lessons};
-    return {filename:`Blessroom-${dateKey(now)}.json`,json:JSON.stringify(snapshot,null,2)+'\n'};
+  function geometry(items,start,end,available){
+    const ordered=[...items].sort((a,b)=>a.start-b.start),segments=[];let minute=start;
+    for(const item of ordered){if(item.start>minute)segments.push({start:minute,end:item.start,lesson:false});segments.push({start:item.start,end:item.end,lesson:true});minute=item.end;}
+    if(minute<end)segments.push({start:minute,end,lesson:false});
+    const target=Math.max(available,items.length*48+(end-start)*.08),size=scale=>segments.reduce((sum,s)=>sum+Math.max(s.lesson?48:0,(s.end-s.start)*scale),0);
+    let low=0,high=target/Math.max(1,end-start);for(let i=0;i<40;i++){const mid=(low+high)/2;if(size(mid)>target)high=mid;else low=mid;}
+    let height=0;for(const s of segments){s.y=height;s.height=Math.max(s.lesson?48:0,(s.end-s.start)*low);height+=s.height;}
+    const y=minute=>{const s=segments.find(s=>minute<=s.end)||segments.at(-1);return s?s.y+Math.max(0,Math.min(1,(minute-s.start)/(s.end-s.start)))*s.height:0;};
+    const at=position=>{const s=segments.find(s=>position<=s.y+s.height)||segments.at(-1);return s?s.start+Math.max(0,Math.min(1,(position-s.y)/Math.max(.001,s.height)))*(s.end-s.start):start;};
+    return {height,y,at};
   }
-  const api={weekday,shiftDate,dateKey,toMinutes,time,validLesson,validate,bounds,read,exportSchedule};
+  function exportSchedule(lessons,now=new Date()){return {filename:`Blessroom-${dateKey(now)}.json`,json:JSON.stringify({format:'blessroom.schedule',version:1,exportedAt:now.toISOString(),lessons},null,2)+'\n'};}
+  const api={weekday,shiftDate,dateKey,toMinutes,time,validLesson,validate,bounds,read,geometry,exportSchedule};
   if(typeof module!=='undefined')module.exports=api;else root.Schedule=api;
 })(typeof window==='undefined'?globalThis:window);

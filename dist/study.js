@@ -25,46 +25,73 @@
   }
   async function getFile(file){if(native){const data=await request('read',{fileId:file.id});const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));return new Blob([bytes]);}const blob=await stored('get',file.id);if(!blob)throw new Error('Файл не найден.');return blob;}
   async function removeFile(file){if(native)await request('remove',{fileId:file.id});else await stored('delete',file.id);}
-  function openPanel(title){$('study-title').textContent=title;$('study-body').replaceChildren();$('study-status').textContent='';$('study-panel').showModal();document.dispatchEvent(new CustomEvent('blessroom-motion',{detail:true}));}
+  function openPanel(title){$('study-add-subject').hidden=true;$('study-title').textContent=title;$('study-body').replaceChildren();$('study-status').textContent='';$('study-panel').showModal();document.dispatchEvent(new CustomEvent('blessroom-motion',{detail:true}));}
   $('study-panel').addEventListener('close',()=>{document.dispatchEvent(new CustomEvent('blessroom-motion',{detail:false}));const saved=new Set([...state.books,...state.homework.flatMap(h=>h.files)].map(f=>f.id));for(const [id,file] of temporaryFiles){if(!saved.has(id))removeFile(file).catch(report);}temporaryFiles.clear();});
   $('study-close').onclick=()=>$('study-panel').close();
-  function updateDue(){const next=StudyRules.nextLesson(lessons(),$('hw-subject').value);$('hw-due').textContent=next?`К ${dateLabel(next.date)}`:'Сначала добавь этот предмет в расписание.';}
-  function attachmentList(){const box=$('hw-files');box.replaceChildren();for(const f of pending){const row=el('div',undefined,'study-row');row.append(button(f.name,()=>openFile(f)),button('×',()=>{pending=pending.filter(x=>x.id!==f.id);attachmentList();}));box.append(row);}}
-  function homeworkForm(item){
-    editing=item?.id||null;pending=[...(item?.files||[])];const box=$('hw-form');box.replaceChildren();
-    const select=el('select');select.id='hw-subject';select.setAttribute('aria-label','Предмет');for(const name of [...new Set([...subjects(),...(item?[item.subject]:[])])]){const option=el('option',name);select.append(option);}if(item)select.value=item.subject;select.onchange=updateDue;
-    const due=el('p',undefined,'study-muted');due.id='hw-due';const text=el('textarea');text.id='hw-text';text.placeholder='Что задано?';text.setAttribute('aria-label','Суть домашнего задания');text.rows=4;text.value=item?.text||'';
-    const actions=el('div',undefined,'study-row');for(const [label,kind] of [['Фото','photo'],['Файлы','attachment']])actions.append(button(label,async()=>{pending.push(...await choose(kind));attachmentList();}));
+  let hwMode='subject',hwSubject='',hwDate=Schedule.dateKey(new Date()),hwArchive=false;
+  const thumbnailURLs=new Set();
+  $('study-panel').addEventListener('close',()=>{for(const url of thumbnailURLs)URL.revokeObjectURL(url);thumbnailURLs.clear();});
+  function resetPanel(title){for(const url of thumbnailURLs)URL.revokeObjectURL(url);thumbnailURLs.clear();if(!$('study-panel').open)openPanel(title);else{$('study-title').textContent=title;$('study-body').replaceChildren();$('study-add-subject').hidden=true;$('study-status').textContent='';}}
+  function imageFile(f){return f.type?.startsWith('image/')||/\.(jpe?g|png|gif|webp|heic|heif)$/i.test(f.name)||f.photo;}
+  async function thumbnail(file,img){try{let blob;if(native){const data=await request('thumbnail',{fileId:file.id});img.src='data:image/jpeg;base64,'+data;return;}blob=await getFile(file);const url=URL.createObjectURL(blob);thumbnailURLs.add(url);if(img.isConnected)img.src=url;else{URL.revokeObjectURL(url);thumbnailURLs.delete(url);}}catch{img.alt='Фото';}}
+  function fileButton(f){const b=button('',()=>openFile(f));b.classList.add('attachment-button');if(imageFile(f)){const img=el('img');img.alt='Предпросмотр фото';img.width=56;img.height=56;b.append(img);queueMicrotask(()=>thumbnail(f,img));}b.append(el('span',f.name));return b;}
+  function attachmentList(){const box=$('hw-files');box.replaceChildren();for(const f of pending){const row=el('div',undefined,'study-row');row.append(fileButton(f),iconButton('trash',`Убрать ${f.name}`,()=>{pending=pending.filter(x=>x.id!==f.id);attachmentList();}));box.append(row);}}
+  function homeworkForm(item,subjectName){
+    resetPanel(item?'Изменить ДЗ':'Задать ДЗ');editing=item?.id||null;pending=[...(item?.files||[])];const box=el('section');box.id='hw-form';$('study-body').append(box);
+    const name=item?.subject||subjectName;const next=StudyRules.nextLesson(lessons(),name);box.append(el('h3',name));
+    const due=el('p',item?`К ${dateLabel(item.date)}`:next?`К ${dateLabel(next.date)}`:'Следующий урок не найден.','study-muted');due.id='hw-due';
+    const text=el('textarea');text.id='hw-text';text.placeholder='Что задано?';text.setAttribute('aria-label','Суть домашнего задания');text.rows=4;text.value=item?.text||'';
+    const actions=el('div',undefined,'study-row');for(const [label,kind] of [['Фото','photo'],['Файлы','attachment']])actions.append(button(label,async()=>{const files=await choose(kind);if(kind==='photo')for(const f of files)f.photo=true;pending.push(...files);attachmentList();}));
     actions.append(button('Вставить текст',async()=>{try{const t=native?await request('paste'):await navigator.clipboard.readText();text.setRangeText(t,text.selectionStart,text.selectionEnd,'end');}catch{report(new Error('Нажми и удерживай поле текста, затем «Вставить».'));text.focus();}}));
     const files=el('div');files.id='hw-files';const submit=button(item?'Сохранить изменения':'Задать на следующий урок',async()=>{
-      const target=item?{lessonId:item.lessonId,date:item.date}:StudyRules.nextLesson(lessons(),select.value);
+      const target=item?{lessonId:item.lessonId,date:item.date}:StudyRules.nextLesson(lessons(),name);
       if(!target)throw new Error('Добавь урок в расписание.');if(!text.value.trim()&&!pending.length)throw new Error('Напиши задание или добавь вложение.');
-      // Recompute at save time, even if the form was left open overnight.
-      const record={id:editing||uid(),subject:select.value,text:text.value.trim(),files:[...pending],...target,done:item?.done||false};
+      const record={id:editing||uid(),subject:name,text:text.value.trim(),files:[...pending],...target,done:item?.done||false};
       const previous=state.homework;state.homework=[record,...previous.filter(h=>h.id!==record.id)];try{await save();}catch(e){state.homework=previous;throw e;}
-      const removed=(item?.files||[]).filter(f=>!pending.some(p=>p.id===f.id));for(const f of removed)await removeFile(f);
-      showHomework();
-    });box.append(select,due,text,actions,files,submit);attachmentList();updateDue();if(item){select.disabled=true;due.textContent=`К ${dateLabel(item.date)}`;}
+      for(const f of (item?.files||[]).filter(f=>!pending.some(p=>p.id===f.id)))await removeFile(f);
+      hwSubject=name;hwArchive=false;if(!item)hwMode='subject';showHomework();
+    });box.append(due,text,actions,files,submit);attachmentList();
   }
+  document.addEventListener('blessroom-add-homework',event=>homeworkForm(null,event.detail.subject));
   function showHomework(){
-    if(!$('study-panel').open)openPanel('Домашние задания');else{$('study-title').textContent='Домашние задания';$('study-body').replaceChildren();}
-    const body=$('study-body'),form=el('section');form.id='hw-form';body.append(form);homeworkForm();
-    const list=el('section',undefined,'homework-list');list.append(el('h3','Задания'));for(const h of [...state.homework].sort((a,b)=>new Date(a.date)-new Date(b.date))){const card=el('article',undefined,'study-card');card.append(el('strong',`${h.subject}${h.done?' · выполнено':''}`),el('p',`К ${dateLabel(h.date)}`,'study-muted'),el('p',h.text));for(const f of h.files)card.append(button(f.name,()=>openFile(f)));const row=el('div',undefined,'study-row');row.append(button(h.done?'Вернуть':'Готово',async()=>{h.done=!h.done;await save();showHomework();}),button('Изменить',()=>{homeworkForm(h);form.scrollIntoView({block:'start'});}),button('Удалить',async()=>{if(!confirm('Удалить это домашнее задание?'))return;state.homework=state.homework.filter(x=>x.id!==h.id);await save();for(const f of h.files)await removeFile(f);showHomework();}));card.append(row);list.append(card);}if(!state.homework.length)list.append(el('p','Здесь будут задания к конкретным датам.','study-muted'));body.append(list);
+    resetPanel('Домашние задания');const body=$('study-body'),modes=el('div',undefined,'homework-modes');
+    for(const [value,label] of [['subject','По предметам'],['date','По датам']]){const b=button(label,()=>{hwMode=value;hwArchive=false;showHomework();});b.setAttribute('aria-pressed',String(hwMode===value));modes.append(b);}body.append(modes);
+    if(hwMode==='subject'){
+      const select=el('select');select.setAttribute('aria-label','Предмет домашнего задания');const names=[...new Set([...subjects(),...state.homework.map(h=>h.subject)])];if(!names.includes(hwSubject))hwSubject=names[0]||'';
+      for(const name of names){const option=el('option',name);option.value=name;select.append(option);}select.value=hwSubject;select.onchange=()=>{hwSubject=select.value;hwArchive=false;showHomework();};body.append(select);
+    }else{
+      const row=el('div',undefined,'homework-date'),input=el('input');input.type='date';input.value=hwDate;input.setAttribute('aria-label','Дата домашнего задания');input.onchange=()=>{if(input.value){hwDate=input.value;showHomework();}};
+      function shift(days){const d=new Date(hwDate+'T12:00:00');hwDate=Schedule.dateKey(Schedule.shiftDate(d,days));showHomework();}
+      row.append(button('‹',()=>shift(-1)),input,button('›',()=>shift(1)));body.append(row);
+    }
+    const list=el('section',undefined,'homework-list'),heading=el('div',undefined,'homework-heading');heading.append(el('h3',hwArchive?'Архив заданий':'Задания'));
+    if(hwMode==='subject'){const archive=button(hwArchive?'Назад':'архив',()=>{hwArchive=!hwArchive;showHomework();});archive.classList.add('archive-button');heading.append(archive);}list.append(heading);
+    const now=new Date(),items=state.homework.filter(h=>hwMode==='date'?Schedule.dateKey(new Date(h.date))===hwDate:h.subject===hwSubject&&(hwArchive?new Date(h.date)<now:new Date(h.date)>=now)).sort((a,b)=>new Date(a.date)-new Date(b.date));
+    for(const h of items){
+      const card=el('article',undefined,'study-card'),title=el('div',undefined,'homework-heading'),status=el('span',undefined,`homework-status ${h.done?'done':'pending'}`);status.setAttribute('role','img');status.setAttribute('aria-label',h.done?'Выполнено':'Не выполнено');
+      title.append(status,el('strong',h.subject));card.append(title,el('p',`К ${dateLabel(h.date)}`,'study-muted'),el('p',h.text));for(const f of h.files)card.append(fileButton(f));
+      const row=el('div',undefined,'study-row homework-actions'),done=button('Выполнено',async()=>{h.done=!h.done;await save();showHomework();});done.setAttribute('aria-pressed',String(h.done));
+      row.append(done,iconButton('edit',`Изменить ДЗ: ${h.subject}`,()=>homeworkForm(h)),iconButton('trash',`Удалить ДЗ: ${h.subject}`,async()=>{if(!confirm('Удалить это домашнее задание?'))return;state.homework=state.homework.filter(x=>x.id!==h.id);await save();for(const f of h.files)await removeFile(f);showHomework();}));card.append(row);list.append(card);
+    }
+    if(!items.length)list.append(el('p',hwMode==='subject'?(hwArchive?'Прошлых заданий нет.':'Предстоящих заданий нет.'):'На эту дату заданий нет.','study-muted'));body.append(list);
   }
+  if(!Array.isArray(state.librarySubjects))state.librarySubjects=[...new Set(state.books.map(b=>b.subject))];
+  function addLibrarySubject(){resetPanel('Добавить предмет');const available=subjects().filter(name=>!state.librarySubjects.includes(name));if(!available.length)$('study-body').append(el('p','Все предметы добавлены. Новые предметы появятся после добавления уроков в расписание.','study-muted'));for(const name of available)$('study-body').append(button(name,async()=>{state.librarySubjects.push(name);await save();showBooks();}));}
+  $('study-add-subject').onclick=addLibrarySubject;
   function showBooks(){
     if(!$('study-panel').open)openPanel('Учебники');else{$('study-title').textContent='Учебники';$('study-body').replaceChildren();}
-    const body=$('study-body');
-    if(!subjects().length)body.append(el('p','Добавь предмет в расписание, чтобы загрузить учебник.'));
-    for(const name of subjects()){
+    const body=$('study-body');$('study-add-subject').hidden=false;
+    if(!state.librarySubjects.length)body.append(el('p','Нажми + рядом с заголовком, чтобы добавить предмет.'));
+    for(const name of state.librarySubjects){
       const books=state.books.filter(b=>b.subject===name),section=el('section',undefined,'study-card library-subject'),heading=el('div',undefined,'library-heading');
       const upload=iconButton('plus',`Добавить учебник: ${name}`,async()=>{const files=await choose('book');const accepted=[];let invalid=false;for(const f of files){if(!/\.(pdf|epub|fb2|doc|docx)$/i.test(f.name)){await removeFile(f);invalid=true;}else accepted.push({...f,subject:name});}state.books.push(...accepted);await save();showBooks();if(invalid)report(new Error('Этот файл не удалось добавить как учебник.'));});
-      heading.append(el('h3',name),el('span',String(books.length),'book-count'));section.append(heading);
+      heading.append(el('h3',name));section.append(heading);
       for(const [index,b] of books.entries()){const row=el('div',undefined,'book-row');row.append(button(b.name,()=>openFile(b,true)),iconButton('trash',`Удалить ${b.name}`,async()=>{if(!confirm(`Удалить «${b.name}»?`))return;state.books=state.books.filter(x=>x.id!==b.id);await save();await removeFile(b);showBooks();}));row.append(index===books.length-1?upload:el('span'));section.append(row);}
       if(!books.length){const row=el('div',undefined,'book-row empty-books');row.append(el('span','Учебников пока нет','study-muted'),el('span'),upload);section.append(row);}
       body.append(section);
     }
   }
-  function iconButton(icon,label,fn){const b=button('',fn);b.classList.add('icon-button');b.setAttribute('aria-label',label);b.title=label;const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',icon==='trash'?'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7':'M12 5v14M5 12h14');svg.append(path);b.append(svg);return b;}
+  function iconButton(icon,label,fn){const b=button('',fn);b.classList.add('icon-button');b.setAttribute('aria-label',label);b.title=label;const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',icon==='edit'?'M15 4l5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14z':icon==='trash'?'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7':'M12 5v14M5 12h14');svg.append(path);b.append(svg);return b;}
   async function showSettings(){
     openPanel('Настройки');const label=el('label',undefined,'study-card notification-setting'),toggle=el('input');toggle.type='checkbox';toggle.checked=state.notifications;label.append(toggle,document.createTextNode('Напоминать о ДЗ за двое суток'));$('study-body').append(label,el('p','Время напоминания — время начала урока, на два календарных дня раньше. Если осталось меньше двух суток, напоминание придёт сразу. Выполненные задания не напоминаются.','study-muted'));
     toggle.onchange=async()=>{try{if(!native)throw new Error('Фоновые уведомления доступны в iOS-приложении.');if(toggle.checked){const granted=await request('authorize');if(!granted)throw new Error('Уведомления запрещены. Разреши их в настройках iPhone → Blessroom.');}state.notifications=toggle.checked;await save();report({message:state.notifications?'Напоминания включены.':'Напоминания выключены.'});}catch(e){toggle.checked=state.notifications;report(e);}};
@@ -131,8 +158,13 @@
     $('reader-prev').onclick=()=>{page--;position();};
     $('reader-next').onclick=()=>{page++;position();};
     $('reader-seek').oninput=()=>{page=Number($('reader-seek').value)-1;position();};
-    for(const [id,delta] of [['reader-smaller',-2],['reader-larger',2]])$(id).onclick=()=>{ratio=total<=1?0:page/(total-1);font=Math.max(12,Math.min(36,font+delta));load();};
-    let x;frame.addEventListener('load',()=>{const d=frame.contentDocument;d.addEventListener('touchstart',e=>{x=e.touches.length===1?e.touches[0].clientX:null;},{passive:true});d.addEventListener('touchend',e=>{if(x==null)return;const dx=e.changedTouches[0].clientX-x;if(Math.abs(dx)>45)$(dx<0?'reader-next':'reader-prev').click();x=null;},{passive:true});});
+    let x,pinch=null;
+    frame.addEventListener('load',()=>{const d=frame.contentDocument;
+      const distance=e=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+      d.addEventListener('touchstart',e=>{if(e.touches.length===2){pinch={distance:distance(e),font};x=null;}else if(!pinch)x=e.touches[0].clientX;},{passive:true});
+      d.addEventListener('touchmove',e=>{if(!pinch||e.touches.length!==2)return;e.preventDefault();font=Math.max(12,Math.min(36,pinch.font*distance(e)/Math.max(1,pinch.distance)));d.body.style.fontSize=font+'px';},{passive:false});
+      d.addEventListener('touchend',e=>{if(pinch){if(e.touches.length===0){ratio=total<=1?0:page/(total-1);pinch=null;position();}return;}if(x==null)return;const dx=e.changedTouches[0].clientX-x;if(Math.abs(dx)>30)$(dx<0?'reader-next':'reader-prev').click();x=null;},{passive:true});
+    });
     const resize=()=>{ratio=total<=1?0:page/(total-1);load();};window.addEventListener('resize',resize);readerCleanup=()=>window.removeEventListener('resize',resize);load();
   }
 })();

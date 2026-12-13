@@ -62,6 +62,11 @@ final class StudySupport: NSObject, WKScriptMessageHandler, WKUIDelegate, UIDocu
                 exportDirectory = directory; exportReply = id
                 let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true); picker.delegate = self; host.present(picker, animated: true)
             case "paste": reply(id, UIPasteboard.general.string ?? "")
+            case "thumbnail":
+                guard let fileId = data["fileId"] as? String, let url = file(fileId), let image = UIImage(contentsOfFile: url.path) else { reply(id, error: "Не удалось открыть фото."); return }
+                let scale = min(128 / max(1,image.size.width),128 / max(1,image.size.height)), size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+                let thumbnail = UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+                guard let bytes = thumbnail.jpegData(compressionQuality: 0.7) else { reply(id, error: "Не удалось создать миниатюру."); return }; reply(id, bytes.base64EncodedString())
             case "read", "remove", "open":
                 guard let fileId = data["fileId"] as? String, let url = file(fileId) else { reply(id, error: "Некорректный файл."); return }
                 if action == "remove" { if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }; try? FileManager.default.removeItem(at: url.appendingPathExtension("reader.pdf")); reply(id) }
@@ -70,12 +75,12 @@ final class StudySupport: NSObject, WKScriptMessageHandler, WKUIDelegate, UIDocu
                     guard FileManager.default.fileExists(atPath: url.path) else { reply(id, error: "Файл не найден."); return }
                     if ["doc", "docx"].contains(url.pathExtension.lowercased()) {
                         let reader = StudyWordController(url: url, key: fileId); reader.title = data["name"] as? String
-                        let navigation = UINavigationController(rootViewController: reader); navigation.modalPresentationStyle = .fullScreen; presenter?.present(navigation, animated: true)
+                        let navigation = UINavigationController(rootViewController: reader); navigation.modalPresentationStyle = .fullScreen; presenter?.present(navigation, animated: false)
                     } else if url.pathExtension.lowercased() == "pdf" {
                         guard let document = PDFDocument(url: url) else { reply(id, error: "Не удалось открыть PDF."); return }
                         let reader = StudyPDFController(document: document, key: fileId); reader.title = data["name"] as? String
-                        let navigation = UINavigationController(rootViewController: reader); navigation.modalPresentationStyle = .fullScreen; presenter?.present(navigation, animated: true)
-                    } else { previewURL = url; let preview = QLPreviewController(); preview.dataSource = self; presenter?.present(preview, animated: true) }
+                        let navigation = UINavigationController(rootViewController: reader); navigation.modalPresentationStyle = .fullScreen; presenter?.present(navigation, animated: false)
+                    } else { previewURL = url; let preview = QLPreviewController(); preview.dataSource = self; presenter?.present(preview, animated: false) }
                     reply(id)
                 }
             case "authorize":
@@ -159,7 +164,7 @@ final class StudyPDFController: UIViewController {
         let controls = UIStackView(); controls.axis = .horizontal; controls.alignment = .center; controls.distribution = .fill; controls.spacing = 8
         func control(_ symbol: String, _ label: String, _ action: Selector) -> UIButton { let button = UIButton(type: .system); button.setImage(UIImage(systemName: symbol), for: .normal); button.accessibilityLabel = label; button.addTarget(self, action: action, for: .touchUpInside); button.widthAnchor.constraint(equalToConstant: 44).isActive = true; button.heightAnchor.constraint(equalToConstant: 44).isActive = true; return button }
         pageLabel.textAlignment = .center; pageLabel.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular); pageLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        controls.addArrangedSubview(control("chevron.left", "Предыдущая страница", #selector(previous))); controls.addArrangedSubview(control("minus.magnifyingglass", "Уменьшить", #selector(smaller))); controls.addArrangedSubview(pageLabel); controls.addArrangedSubview(control("plus.magnifyingglass", "Увеличить", #selector(larger))); controls.addArrangedSubview(control("chevron.right", "Следующая страница", #selector(nextPage)))
+        controls.addArrangedSubview(control("chevron.left", "Предыдущая страница", #selector(previous))); controls.addArrangedSubview(pageLabel); controls.addArrangedSubview(control("chevron.right", "Следующая страница", #selector(nextPage)))
         let footer = UIStackView(arrangedSubviews: [track, controls]); footer.axis = .vertical; footer.spacing = 0; footer.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(footer)
         NSLayoutConstraint.activate([pdf.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),pdf.bottomAnchor.constraint(equalTo: footer.topAnchor),pdf.leadingAnchor.constraint(equalTo: view.leadingAnchor),pdf.trailingAnchor.constraint(equalTo: view.trailingAnchor),footer.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),footer.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 8),footer.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -8),track.heightAnchor.constraint(equalToConstant: 62)])
         track.configure(count: document.pageCount)
@@ -171,11 +176,9 @@ final class StudyPDFController: UIViewController {
     }
     deinit { NotificationCenter.default.removeObserver(self) }
     @objc private func savePage() { if let page = pdf.currentPage { let index = document.index(for: page); UserDefaults.standard.set(index, forKey: "book-page-" + key); pageLabel.text = "\(index + 1) / \(document.pageCount)"; track.setPage(index + 1) } }
-    @objc private func closeReader() { savePage(); dismiss(animated: true) }
+    @objc private func closeReader() { savePage(); dismiss(animated: false) }
     @objc private func previous() { pdf.goToPreviousPage(nil) }
     @objc private func nextPage() { pdf.goToNextPage(nil) }
-    @objc private func smaller() { pdf.zoomOut(nil) }
-    @objc private func larger() { pdf.zoomIn(nil) }
 }
 
 final class StudyPageTrack: UIView {
@@ -226,7 +229,7 @@ final class StudyWordController: UIViewController, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed() }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed() }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) { decisionHandler(navigationAction.request.url?.isFileURL == true ? .allow : .cancel) }
-    @objc private func closeReader() { dismiss(animated: true) }
+    @objc private func closeReader() { dismiss(animated: false) }
 }
 
 final class StudyWordPrintRenderer: UIPrintPageRenderer {

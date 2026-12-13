@@ -11,7 +11,7 @@
   const $=id=>document.getElementById(id);
   const grid=$('week-grid'),scroller=$('schedule-scroll'),editor=$('editor'),form=$('lesson-form');
   const subject=$('subject'),start=$('start'),end=$('end'),error=$('form-error');
-  let lessons=[],storageAvailable=true,editing=null,selectedDay=0,opener=null,undoItem=null,toastTimer,hold=null,suppressClickUntil=0,lastDate='',menuMode='edit',selectedColor=0;
+  let lessons=[],storageAvailable=true,editing=null,selectedDay=0,opener=null,undoItem=null,toastTimer,hold=null,suppressClickUntil=0,lastDate='',menuMode='edit',selectedColor=0,layout=null;
   try{lessons=read(window.ritmNative?window.ritmNative.getSchedule():localStorage.getItem(KEY));}catch{storageAvailable=false;}
   let hour=76,viewDate=new Date(),calendarMonth=new Date(),pendingDate=new Date();
   function dateLabel(date,month=true){return date.toLocaleDateString('ru-RU',month?{day:'numeric',month:'long'}:{day:'numeric'});}
@@ -27,25 +27,25 @@
     $('week-range').textContent=viewDate.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
     const shownDay=weekday(viewDate),isToday=dateKey(viewDate)===dateKey(today);
     grid.classList.add('single-day');
-    const range=bounds(lessons.filter(l=>l.day===shownDay)); const headerHeight=parseFloat(getComputedStyle(grid).getPropertyValue('--day-header-height')); const height=Math.max(1,scroller.getBoundingClientRect().height-headerHeight); hour=height*60/(range.end-range.start);
-    grid.style.setProperty('--track-height',`${height}px`);grid.style.setProperty('--hour',`${hour}px`);grid.replaceChildren();
+    const range=bounds(lessons.filter(l=>l.day===shownDay)); const headerHeight=parseFloat(getComputedStyle(grid).getPropertyValue('--day-header-height')); const height=Math.max(1,scroller.getBoundingClientRect().height-headerHeight); layout=Schedule.geometry(lessons.filter(l=>l.day===shownDay),range.start,range.end,height);hour=height*60/(range.end-range.start);
+    grid.style.setProperty('--track-height',`${layout.height}px`);grid.style.setProperty('--hour',`${hour}px`);grid.replaceChildren();
     const corner=element('div','corner');corner.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>';grid.append(corner);
     const head=element('div',`day-header${isToday?' today':''}${shownDay===6?' weekend':''}`);
     head.append(element('span','day-name',fullDays[shownDay]+(isToday?',':'')));if(isToday)head.append(element('span','today-label','сегодня'));head.setAttribute('aria-label',`${fullDays[shownDay]}, ${dateLabel(viewDate)}`);grid.append(head);
-    const axis=element('div','time-axis');axis.setAttribute('aria-hidden','true');for(let minute=range.start;minute<range.end-15;minute+=60){const label=element('span','time-label',time(minute));label.style.top=`${(minute-range.start)/60*hour}px`;axis.append(label);}const lastLabel=element('span','time-label',time(range.end));lastLabel.style.top=`${height}px`;axis.append(lastLabel);grid.append(axis);
+    const axis=element('div','time-axis');axis.setAttribute('aria-hidden','true');for(let minute=range.start;minute<range.end-15;minute+=60){const label=element('span','time-label',time(minute));label.style.top=`${layout.y(minute)}px`;axis.append(label);}const lastLabel=element('span','time-label',time(range.end));lastLabel.style.top=`${layout.height}px`;axis.append(lastLabel);grid.append(axis);
     for(const day of [shownDay]){
       const track=element('div',`day-track${isToday?' today':''}${day===6?' weekend':''}`);
-      for(let minute=range.start+30;minute<range.end;minute+=30){const line=element('i',`grid-line${(minute-range.start)%60===0?' major':''}`);line.setAttribute('aria-hidden','true');line.style.top=`${(minute-range.start)/60*hour}px`;track.append(line);}
+      for(let minute=range.start+30;minute<range.end;minute+=30){const line=element('i',`grid-line${(minute-range.start)%60===0?' major':''}`);line.setAttribute('aria-hidden','true');line.style.top=`${layout.y(minute)}px`;track.append(line);}
       track.dataset.day=day;track.tabIndex=0;track.setAttribute('role','group');track.setAttribute('aria-label',`${fullDays[day]}. Нажми Enter, чтобы добавить занятие.`);
-      track.addEventListener('click',event=>{if(event.target.closest('.lesson')||Date.now()<suppressClickUntil)return;const y=event.clientY-track.getBoundingClientRect().top;openEditor(day,Math.min(1380,Math.max(0,Math.round((range.start+y/hour*60)/15)*15)),null,track);});
+      track.addEventListener('click',event=>{if(event.target.closest('.lesson')||Date.now()<suppressClickUntil)return;const y=event.clientY-track.getBoundingClientRect().top;openEditor(day,Math.min(1380,Math.max(0,Math.round(layout.at(y)/5)*5)),null,track);});
       track.addEventListener('keydown',event=>{if(event.target!==track)return;if(event.key==='Enter'||event.key===' '){event.preventDefault();openEditor(day,540,null,track);}});
       const items=lessons.filter(item=>item.day===day).sort((a,b)=>a.start-b.start);
       for(const item of items){
-        const size=(item.end-item.start)/60*hour;
-        const card=element('button',`lesson${size<24?' tiny':size<45?' compact':''}`);card.type='button';card.dataset.id=item.id;card.dataset.tone=item.color??tone(item.name);card.style.top=`${(item.start-range.start)/60*hour+2}px`;card.style.height=`${Math.max(6,size-4)}px`;card.style.minHeight='0';card.setAttribute('aria-label',`${item.name}, ${time(item.start)}–${time(item.end)}. Удерживай для меню действий.`);
+        const size=layout.y(item.end)-layout.y(item.start);
+        const card=element('button',`lesson${size<40?' tiny':size<65?' compact':''}`);card.type='button';card.dataset.id=item.id;card.dataset.tone=item.color??tone(item.name);card.style.top=`${layout.y(item.start)+1}px`;card.style.height=`${Math.max(46,size-2)}px`;card.style.minHeight='0';card.setAttribute('aria-label',`${item.name}, ${time(item.start)}–${time(item.end)}. Удерживай для меню действий.`);
         const timeText=element('span','lesson-time',`${time(item.start)} — ${time(item.end)}`),nameText=element('span','lesson-name',item.name);card.append(nameText,timeText);
         card.addEventListener('click',event=>{event.stopPropagation();if(Date.now()<suppressClickUntil)return;});
-        card.addEventListener('pointerdown',event=>{if(event.button!==0)return;cancelHold();hold={card,item,x:event.clientX,y:event.clientY,pointer:event.pointerId,timer:setTimeout(()=>openActions(item,card),650)};});
+        card.addEventListener('pointerdown',event=>{if(event.button!==0)return;cancelHold();hold={card,item,x:event.clientX,y:event.clientY,pointer:event.pointerId,timer:setTimeout(()=>openActions(item,card),400)};});
         card.addEventListener('contextmenu',event=>event.preventDefault());
         card.addEventListener('keydown',event=>{if(['Delete','Backspace','Enter',' '].includes(event.key)){event.preventDefault();openActions(item,card);}});
         track.append(card);
@@ -54,43 +54,58 @@
     }
     updateNow();scroller.scrollTop=scrollTop;scroller.scrollLeft=scrollLeft;
   }
-  function updateNow(){grid.querySelectorAll('.now-line').forEach(el=>el.remove());const date=new Date();if(date.toDateString()!==lastDate){if(viewDate.toDateString()===lastDate)viewDate=date;render();return;}if(dateKey(viewDate)!==dateKey(date))return;const range=bounds(lessons.filter(l=>l.day===weekday(viewDate))),minute=date.getHours()*60+date.getMinutes();if(minute<range.start||minute>range.end)return;const track=grid.querySelector(`.day-track[data-day="${(date.getDay()+6)%7}"]`);const line=element('div','now-line');line.style.top=`${(minute-range.start)/60*hour}px`;line.setAttribute('aria-hidden','true');track?.append(line);}
+  function updateNow(){grid.querySelectorAll('.now-line').forEach(el=>el.remove());const date=new Date();if(date.toDateString()!==lastDate){if(viewDate.toDateString()===lastDate)viewDate=date;render();return;}if(dateKey(viewDate)!==dateKey(date))return;const range=bounds(lessons.filter(l=>l.day===weekday(viewDate))),minute=date.getHours()*60+date.getMinutes();if(minute<range.start||minute>range.end)return;const track=grid.querySelector(`.day-track[data-day="${(date.getDay()+6)%7}"]`);const line=element('div','now-line');line.style.top=`${layout.y(minute)}px`;line.setAttribute('aria-hidden','true');track?.append(line);}
   function cancelHold(){if(!hold)return;clearTimeout(hold.timer);hold=null;}
   document.addEventListener('pointermove',event=>{if(hold&&Math.hypot(event.clientX-hold.x,event.clientY-hold.y)>8)cancelHold();},{passive:true});
   document.addEventListener('pointerup',cancelHold);document.addEventListener('pointercancel',cancelHold);scroller.addEventListener('scroll',cancelHold,{passive:true});document.addEventListener('visibilitychange',()=>{cancelHold();if(!document.hidden)updateNow();});window.addEventListener('blur',cancelHold);
-  function removeLesson(item){cancelHold();suppressClickUntil=Date.now()+700;undoItem=item;persist(lessons.filter(lesson=>lesson.id!==item.id));render();navigator.vibrate?.(25);showToast('Ячейка очищена',true);const track=grid.querySelector(`.day-track[data-day="${item.day}"]`);track?.focus({preventScroll:true});}
+  function commitChange(before,after,message){
+    undoItem={before:before?{...before}:null,after:after?{...after}:null,date:new Date(viewDate)};
+    const id=before?.id||after.id;persist([...lessons.filter(l=>l.id!==id),...(after?[after]:[])]);render();showToast(message,true);
+  }
+  function removeLesson(item){cancelHold();commitChange(item,null,'Занятие удалено');haptic();}
   function openEditor(day,minute,item,source){
+    if(!item)minute=Math.min(1190,Math.max(480,Math.round(minute/5)*5));
     cancelHold();setMode('edit');opener=source;editing=item?.id??null;selectedDay=day;error.textContent='';subject.removeAttribute('aria-invalid');start.removeAttribute('aria-invalid');end.removeAttribute('aria-invalid');
     $('editor-day').textContent=fullDays[day];$('editor-title').textContent=item?'Твоё занятие':'Новое занятие';$('save-lesson').firstChild.textContent=item?'Сохранить изменения':'Добавить в расписание ';$('save-lesson').lastElementChild.hidden=Boolean(item);
     subject.value=item?.name??'';start.value=time(item?.start??minute);
     selectedColor=item?.color??(item?tone(item.name):0);updateColors();
     const next=lessons.filter(l=>l.day===day&&l.start>minute).sort((a,b)=>a.start-b.start)[0];
-    end.value=time(item?.end??Math.min(minute+95,next?.start??1439,1439));
+    end.value=time(item?.end??Math.min(minute+95,next?.start??1195,1195));
     updateDuration();document.body.style.overflow='hidden';motionBusy(true);editor.showModal();
     // Keep the time controls visible on phones instead of opening the keyboard immediately.
     if(matchMedia('(max-width:600px)').matches)$('editor-title').focus({preventScroll:true});else subject.focus();
   }
-  function setMode(mode){menuMode=mode;$('lesson-fields').hidden=mode!=='edit';$('lesson-actions').hidden=mode==='edit';$('action-list').hidden=mode!=='actions';$('move-days').hidden=mode!=='move';$('delete-confirm').hidden=mode!=='delete';$('action-error').textContent='';}
-  function currentLesson(){return lessons.find(item=>item.id===editing);}
+  function setMode(mode){menuMode=mode;$('lesson-fields').hidden=false;}
+  const contextMenu=$('lesson-context');let contextItem=null,contextDismissUntil=0;
+  function closeContext(){contextMenu.close();motionBusy(false);}
   function openActions(item,source){
-    suppressClickUntil=Date.now()+700;openEditor(item.day,item.start,item,source);setMode('actions');
-    $('editor-title').textContent=item.name;$('editor-day').textContent=`${fullDays[item.day]} · ${time(item.start)}–${time(item.end)}`;
-    $('editor-title').focus({preventScroll:true});haptic();
+    cancelHold();contextItem=item;opener=source;suppressClickUntil=Date.now()+120;
+    $('context-buttons').hidden=false;$('context-days').hidden=true;$('context-error').textContent='';
+    $('context-title').textContent=`${item.name} · ${time(item.start)}–${time(item.end)}`;
+    const rect=source.getBoundingClientRect();contextMenu.showModal();
+    contextDismissUntil=Date.now()+120;document.addEventListener('pointerup',()=>{contextDismissUntil=Date.now()+120;},{once:true});
+    const width=contextMenu.offsetWidth,height=contextMenu.offsetHeight;
+    contextMenu.style.left=`${Math.max(10,Math.min(innerWidth-width-10,rect.right-width))}px`;
+    contextMenu.style.top=`${Math.max(10,Math.min(innerHeight-height-10,rect.bottom+6))}px`;
+    motionBusy(true);haptic();
   }
-  $('action-edit').addEventListener('click',()=>{const item=currentLesson();if(!item){closeEditor();return;}setMode('edit');$('editor-title').textContent='Твоё занятие';$('editor-day').textContent=fullDays[item.day];$('editor-title').focus({preventScroll:true});});
-  $('action-delete').addEventListener('click',()=>{if(!currentLesson())return;setMode('delete');$('editor-title').textContent='Удалить занятие?';$('delete-no').focus({preventScroll:true});});
-  $('delete-no').addEventListener('click',()=>{const item=currentLesson();if(item){setMode('actions');$('editor-title').textContent=item.name;$('action-delete').focus({preventScroll:true});}});
-  $('delete-yes').addEventListener('click',()=>{const item=currentLesson();if(menuMode!=='delete'||!item)return;removeLesson(item);closeEditor();});
-  $('action-move').addEventListener('click',()=>{
-    const item=currentLesson();if(!item){closeEditor();return;}
-    setMode('move');$('editor-title').textContent='Перенести занятие';$('move-days').replaceChildren();
-    fullDays.forEach((name,day)=>{const button=element('button','move-day',name);button.type='button';button.disabled=day===item.day;
-      button.addEventListener('click',()=>{const current=currentLesson();if(!current){closeEditor();return;}const moved={...current,day};const problem=validate(moved,lessons);if(problem){$('action-error').textContent=problem;return;}persist(lessons.map(l=>l.id===moved.id?moved:l));selectedDay=day;viewDate=shiftDate(viewDate,day-weekday(viewDate));render();closeEditor();showToast(`Перенесено: ${fullDays[day].toLowerCase()}`);});$('move-days').append(button);});
-  });
+  contextMenu.addEventListener('click',event=>{if(event.target===contextMenu&&Date.now()>contextDismissUntil){const r=contextMenu.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeContext();}});
+  contextMenu.addEventListener('close',()=>motionBusy(Boolean(document.querySelector('dialog[open]'))));
+  $('context-edit').onclick=()=>{const item=contextItem;closeContext();openEditor(item.day,item.start,item,opener);};
+  $('context-delete').onclick=()=>{const item=contextItem;closeContext();removeLesson(item);};
+  $('context-homework').onclick=()=>{const item=contextItem;closeContext();document.dispatchEvent(new CustomEvent('blessroom-add-homework',{detail:{subject:item.name}}));};
+  $('context-move').onclick=()=>{
+    $('context-buttons').hidden=true;const days=$('context-days');days.replaceChildren();days.hidden=false;
+    fullDays.forEach((name,day)=>{const b=element('button','context-day',shortDays[day]);b.type='button';b.setAttribute('aria-label',name);b.disabled=day===contextItem.day;b.onclick=()=>{
+      const current=lessons.find(l=>l.id===contextItem.id);if(!current){closeContext();return;}
+      const moved={...current,day},problem=validate(moved,lessons);if(problem){$('context-error').textContent=problem;return;}
+      closeContext();commitChange(current,moved,`Перенесено: ${fullDays[day].toLowerCase()}`);viewDate=shiftDate(viewDate,day-weekday(viewDate));render();
+    };days.append(b);});contextMenu.style.top=`${Math.max(10,Math.min(parseFloat(contextMenu.style.top),innerHeight-contextMenu.offsetHeight-10))}px`;
+  };
   let closing=false,drag=null;
   function closeEditor(){
     if(closing||!editor.open)return;closing=true;
-    const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:120;
+    const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:70;
     const exit=editor.animate([{transform:editor.style.transform||'translate3d(0,0,0)'},{transform:'translate3d(0,105%,0)'}],{duration,easing:'cubic-bezier(.3,0,.7,1)',fill:'forwards'});
     exit.finished.catch(()=>{}).then(()=>{editor.close();exit.cancel();editor.style.transform='';closing=false;motionBusy(false);});
   }
@@ -98,7 +113,7 @@
   const handle=editor;
   handle.addEventListener('pointerdown',event=>{if(closing||event.button!==0||event.target.closest('button,input,label,select,textarea')||!event.target.closest('.sheet-top')&&event.clientY>editor.getBoundingClientRect().top+28)return;drag={id:event.pointerId,y:event.clientY,t:performance.now(),distance:0};handle.setPointerCapture(event.pointerId);editor.classList.add('dragging');event.preventDefault();});
   handle.addEventListener('pointermove',event=>{if(!drag||drag.id!==event.pointerId)return;drag.distance=Math.max(0,event.clientY-drag.y);editor.style.transform=`translateY(${drag.distance}px)`;});
-  function endDrag(event){if(!drag||drag.id!==event.pointerId)return;const d=drag;drag=null;editor.classList.remove('dragging');if(event.type!=='pointercancel'&&(d.distance>60||(d.distance>12&&d.distance/(performance.now()-d.t)>.45))){closeEditor();}else{editor.animate([{transform:editor.style.transform||'translateY(0)'},{transform:'translateY(0)'}],{duration:140,easing:'ease-out'});editor.style.transform='';}}
+  function endDrag(event){if(!drag||drag.id!==event.pointerId)return;const d=drag;drag=null;editor.classList.remove('dragging');if(event.type!=='pointercancel'&&(d.distance>60||(d.distance>12&&d.distance/(performance.now()-d.t)>.45))){closeEditor();}else{editor.animate([{transform:editor.style.transform||'translateY(0)'},{transform:'translateY(0)'}],{duration:75,easing:'ease-out'});editor.style.transform='';}}
   handle.addEventListener('pointerup',endDrag);handle.addEventListener('pointercancel',endDrag);
   $('close-editor').addEventListener('click',closeEditor);
   editor.addEventListener('close',()=>{document.body.style.overflow='';const target=editing?grid.querySelector(`.lesson[data-id="${editing}"]`):grid.querySelector(`.day-track[data-day="${selectedDay}"]`);(target??(opener?.isConnected?opener:null))?.focus({preventScroll:true});});
@@ -106,16 +121,34 @@
   function outsideDialog(event){const r=editor.getBoundingClientRect();return event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom;}
   function updateColors(){document.querySelectorAll('[data-color]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.color)===selectedColor)));}
   document.querySelectorAll('[data-color]').forEach(button=>button.addEventListener('click',()=>{selectedColor=Number(button.dataset.color);updateColors();}));
-  function updateDuration(){const duration=toMinutes(end.value)-toMinutes(start.value);document.querySelectorAll('[data-duration]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.duration)===duration)));}
-  document.querySelectorAll('[data-duration]').forEach(button=>button.addEventListener('click',()=>{const minute=toMinutes(start.value);if(!Number.isFinite(minute))return;end.value=time(Math.min(1439,minute+Number(button.dataset.duration)));error.textContent='';updateDuration();}));
-  start.addEventListener('change',()=>{error.textContent='';if(toMinutes(end.value)<=toMinutes(start.value))end.value=time(Math.min(1439,toMinutes(start.value)+95));updateDuration();});end.addEventListener('input',()=>{error.textContent='';updateDuration();});subject.addEventListener('input',()=>{error.textContent='';subject.removeAttribute('aria-invalid');});
+  const timeControls=[];
+  for(const input of [start,end]){
+    input.type='hidden';const wrapper=element('div','time-pickers'),hours=element('select'),minutes=element('select');
+    hours.setAttribute('aria-label',input===start?'Час начала':'Час окончания');minutes.setAttribute('aria-label',input===start?'Минуты начала':'Минуты окончания');
+    for(let h=8;h<=19;h++){const option=element('option','',String(h).padStart(2,'0'));option.value=String(h);hours.append(option);}
+    for(let m=0;m<60;m+=5){const option=element('option','',String(m).padStart(2,'0'));option.value=String(m);minutes.append(option);}
+    for(const select of [hours,minutes])select.onchange=()=>{input.value=`${hours.value.padStart(2,'0')}:${minutes.value.padStart(2,'0')}`;input.dispatchEvent(new Event('change'));updateDuration();};
+    wrapper.append(hours,element('span','',':'),minutes);input.after(wrapper);timeControls.push({input,hours,minutes});
+  }
+  function syncTimes(){for(const {input,hours,minutes} of timeControls){const [h,m]=input.value.split(':').map(Number);for(const [select,value] of [[hours,h],[minutes,m]]){select.querySelectorAll('[data-legacy]').forEach(n=>n.remove());if(![...select.options].some(o=>Number(o.value)===value)){const option=element('option','',String(value).padStart(2,'0'));option.value=String(value);option.hidden=true;option.dataset.legacy='true';select.append(option);}select.value=String(value);}}}
+  function updateDuration(){syncTimes();const duration=toMinutes(end.value)-toMinutes(start.value);document.querySelectorAll('[data-duration]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.duration)===duration)));}
+  document.querySelectorAll('[data-duration]').forEach(button=>button.addEventListener('click',()=>{const minute=toMinutes(start.value);if(!Number.isFinite(minute))return;end.value=time(Math.min(1195,minute+Number(button.dataset.duration)));error.textContent='';updateDuration();}));
+  start.addEventListener('change',()=>{error.textContent='';if(toMinutes(end.value)<=toMinutes(start.value))end.value=time(Math.min(1195,toMinutes(start.value)+95));updateDuration();});end.addEventListener('change',()=>{error.textContent='';updateDuration();});subject.addEventListener('input',()=>{error.textContent='';subject.removeAttribute('aria-invalid');});
   form.addEventListener('submit',event=>{
     event.preventDefault();if(menuMode!=='edit')return;const item={id:editing??newId(),day:selectedDay,name:subject.value.trim(),start:toMinutes(start.value),end:toMinutes(end.value),color:selectedColor};
     const problem=validate(item,lessons);if(problem){error.textContent=problem;const field=!item.name?subject:!Number.isFinite(item.start)?start:end;field.setAttribute('aria-invalid','true');field.focus();return;}
-    const existing=Boolean(editing);persist([...lessons.filter(l=>l.id!==item.id),item]);editing=item.id;render();closeEditor();if(storageAvailable)showToast(existing?'Изменения сохранены':'Занятие добавлено');
+    const before=lessons.find(l=>l.id===item.id);commitChange(before,item,before?'Занятие изменено':'Занятие добавлено');editing=item.id;closeEditor();
   });
-  function showToast(message,canUndo=false){clearTimeout(toastTimer);$('toast-text').textContent=message;$('undo').hidden=!canUndo;$('toast').classList.add('visible');toastTimer=setTimeout(()=>{$('toast').classList.remove('visible');undoItem=null;},canUndo?9000:4500);}
-  $('undo').addEventListener('click',()=>{if(!undoItem)return;const problem=validate(undoItem,lessons);if(problem){showToast('Не удалось вернуть: это время уже занято.');return;}const id=undoItem.id;persist([...lessons,undoItem]);undoItem=null;render();$('toast').classList.remove('visible');clearTimeout(toastTimer);grid.querySelector(`.lesson[data-id="${id}"]`)?.focus({preventScroll:true});});
+  function showToast(message,canUndo=false){
+    clearTimeout(toastTimer);$('toast-text').textContent=message;$('undo').hidden=!canUndo;$('toast').classList.add('visible');
+    const duration=canUndo?9000:3500,line=$('toast-progress');line.getAnimations().forEach(a=>a.cancel());line.animate([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],{duration,easing:'linear',fill:'forwards'});
+    toastTimer=setTimeout(()=>{$('toast').classList.remove('visible');undoItem=null;},duration);
+  }
+  $('undo').addEventListener('click',()=>{
+    if(!undoItem)return;const {before,after,date}=undoItem,id=before?.id||after.id,next=lessons.filter(l=>l.id!==id);
+    if(before){const problem=validate(before,next);if(problem){showToast('Не удалось отменить: это время уже занято.');return;}next.push(before);}
+    persist(next);viewDate=date;undoItem=null;render();$('toast').classList.remove('visible');clearTimeout(toastTimer);
+  });
   window.addEventListener('storage',event=>{if(event.key!==KEY)return;lessons=read(event.newValue);undoItem=null;render();showToast('Расписание обновлено в другой вкладке');});
   document.addEventListener('blessroom-import-schedule',event=>{persist(event.detail);undoItem=null;render();showToast('Расписание импортировано');});
   const calendar=$('calendar'),swipeSurface=document.documentElement;
@@ -125,10 +158,10 @@
   const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   async function changeDay(direction){
     if(dayTransition||document.querySelector('dialog[open]'))return;
-    dayTransition=true;cancelHold();suppressClickUntil=Date.now()+260;motionBusy(true);
+    dayTransition=true;cancelHold();suppressClickUntil=Date.now()+100;motionBusy(true);
     const outgoing=grid.cloneNode(true);outgoing.removeAttribute('id');outgoing.classList.add('day-snapshot');outgoing.setAttribute('aria-hidden','true');outgoing.inert=true;
     scroller.append(outgoing);showDate(shiftDate(viewDate,direction));
-    const width=scroller.clientWidth,options={duration:reducedMotion()?0:130,easing:'cubic-bezier(.2,.75,.3,1)',fill:'both'};
+    const width=scroller.clientWidth,options={duration:reducedMotion()?0:75,easing:'cubic-bezier(.2,.75,.3,1)',fill:'both'};
     const oldAnimation=outgoing.animate([{transform:'translate3d(0,0,0)'},{transform:`translate3d(${-direction*width}px,0,0)`}],options);
     const newAnimation=grid.animate([{transform:`translate3d(${direction*width}px,0,0)`},{transform:'translate3d(0,0,0)'}],options);
     await Promise.all([oldAnimation.finished.catch(()=>{}),newAnimation.finished.catch(()=>{})]);
@@ -146,18 +179,18 @@
       if(Math.abs(s.dx)<8||Math.abs(s.dx)<Math.abs(s.dy)*1.4)return;
       s.active=true;cancelHold();swipeSurface.setPointerCapture(event.pointerId);
     }
-    suppressClickUntil=Date.now()+260;
+    suppressClickUntil=Date.now()+100;
   });
   function endDaySwipe(event){
     const s=daySwipe;if(!s||s.id!==event.pointerId)return;daySwipe=null;
     if(!s.active)return;
     if(swipeSurface.hasPointerCapture(event.pointerId))swipeSurface.releasePointerCapture(event.pointerId);
-    suppressClickUntil=Date.now()+260;
+    suppressClickUntil=Date.now()+100;
     const distance=Math.abs(s.dx),elapsed=Math.max(1,performance.now()-s.t);
     if(event.type!=='pointercancel'&&(distance>=24||distance>=14&&distance/elapsed>.3))changeDay(s.dx<0?1:-1);
   }
   swipeSurface.addEventListener('pointerup',endDaySwipe);swipeSurface.addEventListener('pointercancel',endDaySwipe);
-  swipeSurface.addEventListener('click',event=>{if(!editor.open&&!calendar.open&&(dayTransition||Date.now()<suppressClickUntil)){event.preventDefault();event.stopPropagation();}},true);
+  swipeSurface.addEventListener('click',event=>{if(!document.querySelector('dialog[open]')&&(dayTransition||Date.now()<suppressClickUntil)){event.preventDefault();event.stopPropagation();}},true);
   scroller.addEventListener('keydown',event=>{if(event.target!==scroller||!['ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();changeDay(event.key==='ArrowLeft'?-1:1);});
   const monthNames=Array.from({length:12},(_,month)=>new Date(2026,month,1).toLocaleDateString('ru-RU',{month:'long'}));
   monthNames.forEach((name,index)=>{const option=element('option','',name);option.value=index;$('calendar-month').append(option);});

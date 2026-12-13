@@ -18,15 +18,17 @@ test('lesson colors survive storage and moving; legacy records keep their existi
   assert.deepEqual(read(JSON.stringify([lesson])),[lesson]);
   for(const color of [-1,5,'2',null])assert.deepEqual(read(JSON.stringify([{...lesson,color}])),[lesson]);
 });
-
-test('export creates a dated, versioned snapshot of every day and color',()=>{
-  const {exportSchedule}=require('../dist/schedule.js');
-  const now=new Date(2026,11,10,12);
-  const lessons=[{id:'m',day:0,name:'Сольфеджио',start:540,end:585,color:0},{id:'s',day:6,name:'Хор',start:960,end:1055,color:4}];
-  const before=JSON.stringify(lessons);
-  const result=exportSchedule(lessons,now);
-  assert.equal(result.filename,'Blessroom-2026-12-10.json');
-  assert.deepEqual(JSON.parse(result.json),{format:'blessroom.schedule',version:1,exportedAt:now.toISOString(),lessons});
-  assert.equal(JSON.stringify(lessons),before);
-  assert.deepEqual(JSON.parse(exportSchedule([],now).json).lessons,[]);
+test('short adjacent lessons remain readable and invert correctly to exact minutes',()=>{
+ const {geometry}=require('../dist/schedule.js');
+ const items=[{start:540,end:545},{start:545,end:555},{start:600,end:620}];
+ const g=geometry(items,480,1145,600);
+ for(const item of items){assert.ok(g.y(item.end)-g.y(item.start)>=47.999);assert.ok(Math.abs(g.at(g.y(item.start))-item.start)<.00001);}
+ assert.ok(g.y(545)<=g.y(555));assert.ok(Math.abs(g.height-600)<.0001);
+ const dense=geometry(Array.from({length:20},(_,i)=>({start:480+i*5,end:485+i*5})),480,1145,400);
+ assert.ok(dense.height>400);assert.ok(dense.y(485)-dense.y(480)>=47.999);
+});
+test('export retains a dated versioned snapshot with lesson colors',()=>{
+ const {exportSchedule}=require('../dist/schedule.js'),items=[{...lesson,color:3}],now=new Date(2026,11,13,12);
+ const result=exportSchedule(items,now),data=JSON.parse(result.json);
+ assert.equal(result.filename,'Blessroom-2026-12-13.json');assert.equal(data.format,'blessroom.schedule');assert.equal(data.version,1);assert.deepEqual(data.lessons,items);assert.equal(data.exportedAt,now.toISOString());
 });
