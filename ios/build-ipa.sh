@@ -27,6 +27,7 @@ xcodebuild \
 APP="$STAGING/Ritm.xcarchive/Products/Applications/Blessroom.app"
 test -f "$APP/Blessroom"
 test -f "$APP/web/index.html"
+test "$(/usr/libexec/PlistBuddy -c 'Print CADisableMinimumFrameDurationOnPhone' "$APP/Info.plist")" = "true"
 file "$APP/Blessroom" | grep -q 'arm64'
 mkdir -p "$STAGING/package/Payload"
 ditto "$APP" "$STAGING/package/Payload/Blessroom.app"
