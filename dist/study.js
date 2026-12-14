@@ -7,9 +7,7 @@
   try {Object.assign(state,JSON.parse(native?.getStudy?.()||localStorage.getItem('blessroom.study.v1')||'{}'));}catch{}
   state.reminders=StudyRules.reminderSettings(state.reminders);
   state.grades=StudyRules.readGrades(state.grades);
-  state.theme=GridThemes.resolve(state.theme).id;
-  function applyTheme(){const theme=GridThemes.resolve(state.theme);document.documentElement.dataset.gridTheme=theme.id;document.documentElement.style.setProperty('--grid-surface',theme.css);}
-  applyTheme();
+  delete state.theme;
   let restoring=false;
   function lessons(){return Schedule.read(native?native.getSchedule():localStorage.getItem('ritm.schedule.v1'));}
   function subjects(){return [...new Set([...lessons().map(l=>l.name),...state.books.map(b=>b.subject),...state.grades.map(g=>g.subject)])].sort((a,b)=>a.localeCompare(b,'ru'));}
@@ -140,7 +138,6 @@
     const messageLabel=el('label','Текст уведомления','field-label'),message=el('textarea');message.id='reminder-message';messageLabel.htmlFor=message.id;message.rows=3;message.maxLength=1000;message.placeholder='Свой текст напоминания';message.value=state.reminders.customText;message.onchange=()=>{state.reminders.customText=message.value;save().catch(report);};options.append(messageLabel,message);body.append(options);
     toggle.onchange=async()=>{try{if(toggle.checked){if(!native)throw new Error('Напоминания доступны в iOS-приложении.');if(!await request('authorize'))throw new Error('Разреши уведомления в настройках iPhone → Blessroom.');}state.notifications=toggle.checked;await save();options.disabled=!state.notifications;}catch(e){toggle.checked=state.notifications;report(e);}};
     const transfer=el('div',undefined,'settings-transfer');transfer.append(button('Импорт',importBackup),button('Экспорт',showExport));body.append(transfer);
-    const themes=el('section',undefined,'theme-settings');themes.append(el('h3','Тема сетки'));const choices=el('div',undefined,'theme-choices');for(const theme of GridThemes.items){const b=button('',async()=>{state.theme=theme.id;applyTheme();await save();choices.querySelectorAll('button').forEach(node=>node.setAttribute('aria-pressed',String(node.dataset.theme===state.theme)));});b.dataset.theme=theme.id;b.setAttribute('aria-label',theme.name);b.setAttribute('aria-pressed',String(theme.id===state.theme));const preview=el('span',undefined,'theme-preview');preview.style.background=theme.css;b.append(preview,el('span',theme.name));choices.append(b);}themes.append(choices);body.append(themes);
   }
   function bytesToBase64(bytes){let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary);}
   async function deliverFile(filename,bytes,type){
@@ -165,13 +162,13 @@
       report({message:'Восстановление…'});const metadata=new Map([...m.homework.flatMap(h=>h.files),...m.books].map(f=>[f.id,f])),ids=new Map();
       for(const entry of m.fileEntries){const original=metadata.get(entry.id);if(!original)continue;const content=archive[entry.path];let record;if(native)record=await request('write',{name:original.name,base64:bytesToBase64(content)});else{record={id:uid(),name:original.name};await stored('put',record.id,new Blob([content],{type:original.type||'application/octet-stream'}));}created.push(record);ids.set(entry.id,record.id);}
       const remap=f=>({...f,id:ids.get(f.id)}),homework=m.homework.map(h=>({...h,files:h.files.map(remap)}));
-      const previous=state;const next=m.scope==='all'?{homework,books:m.books.map(remap),grades:m.grades,theme:m.settings.theme,librarySubjects:m.librarySubjects,notifications:m.settings.notifications,reminders:m.settings.reminders}:{...state,homework};
+      const previous=state;const next=m.scope==='all'?{homework,books:m.books.map(remap),grades:m.grades,librarySubjects:m.librarySubjects,notifications:m.settings.notifications,reminders:m.settings.reminders}:{...state,homework};
       const json=JSON.stringify(next);if(native?.saveStudy)native.saveStudy(json);else localStorage.setItem('blessroom.study.v1',json);state=next;
       restoring=true;try{document.dispatchEvent(new CustomEvent('blessroom-import-schedule',{detail:m.lessons}));}finally{restoring=false;}committed=true;
       if(m.scope==='all'){if(native?.saveLayout)native.saveLayout(m.settings.layout);else localStorage.setItem('blessroom.layout.v1',m.settings.layout);if(state.notifications&&native)await request('authorize');}
       await syncNotifications().catch(report);
       const old=[...previous.homework.flatMap(h=>h.files),...(m.scope==='all'?previous.books:[])];const keep=new Set([...state.homework.flatMap(h=>h.files),...state.books].map(f=>f.id));for(const f of old)if(!keep.has(f.id))await removeFile(f).catch(()=>{});
-      applyTheme();showSettings();report({message:'Резервная копия восстановлена.'});
+      showSettings();report({message:'Резервная копия восстановлена.'});
     }finally{if(!committed)for(const f of created)await removeFile(f).catch(()=>{});for(const f of selected){await removeFile(f);temporaryFiles.delete(f.id);}}
   }
   $('open-homework').onclick=showHomework;$('open-books').onclick=showBooks;$('open-settings').onclick=()=>showSettings().catch(report);
