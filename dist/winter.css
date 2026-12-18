@@ -329,3 +329,27 @@ img,svg,canvas{-webkit-user-drag:none;user-drag:none}
 .lesson[data-tone="3"]{--lesson-bg:#cf6955;--lesson-edge:#ab503d;--lesson-accent:#7a3526;--lesson-text:#24120d}
 .color-option[data-color="0"]{background:#806440}.color-option[data-color="1"]{background:#114232}.color-option[data-color="2"]{background:#6093ac}.color-option[data-color="3"]{background:#cf6955}
 .day-navigation .date-button #week-range,.day-navigation .date-button svg{color:#303638}
+
+/* Approved papyrus surfaces and lesson palette. */
+dialog,.study-panel,.compact-dialog,.editor,.calendar-dialog,.lesson-context,.book-reader{background:#cfd3cd;color:#303638;border-color:#9ca69f;color-scheme:light}
+dialog::backdrop{background:#18202466;backdrop-filter:blur(2px)}
+.study-card,.calendar-top,.sheet-top{background:#e0e4dd;color:#303638;border-color:#aeb7af}
+.study-button,.close-button,.icon-button,#context-buttons button,.context-day,.duration-row button,.calendar-month-navigation button,.calendar-actions button,.calendar-day,.secondary-button{background:#e5e9e2;color:#303638;border-color:#9ca79e;box-shadow:none}
+.study-panel select,.study-panel input,.study-panel textarea,.compact-dialog input,.compact-dialog textarea,.subject-input,.time-pickers select,.time-field,.calendar-month-navigation select{background:#edf0e9;color:#303638;border-color:#a0aba1;color-scheme:light}
+.study-muted,.grade-date-heading,.field-label,.color-field legend,.duration-row>span,.sheet-note,.time-field>span,.archive-button,.calendar-weekday,.calendar-caption,.sheet-eyebrow{color:#4c5b52}
+.study-panel select:focus,.study-panel select:focus-visible{border-color:#526e5f}
+.study-panel .study-button[aria-pressed=true],.homework-modes [aria-pressed=true],.calendar-day.selected,.calendar-day[aria-selected=true],.save-button,#hw-form>.study-button{background:#506b5d;color:#fff;border-color:#506b5d;box-shadow:none}
+#context-delete{color:#962f2a!important}.homework-filter .archive-button{color:#45594b;background:transparent}
+.settings-transfer,.grid-theme-settings{border-color:#9ca69f}.grid-theme-choices button[aria-pressed=true]{border-color:#506b5d;box-shadow:inset 0 0 0 1px #506b5d}
+.homework-date input{background:#edf0e9}.grade-comment{color:#43544a}.attachment-button{color:#303638}.homework-links a{background:#e4eae5;color:#215566;border-color:#a2b7af}
+.color-option[aria-pressed=true]{border-color:#303638;box-shadow:0 0 0 3px #526e5f33}
+#open-calendar svg{width:18px;height:18px;flex-shrink:0;display:block;fill:none;stroke:#303638;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.lesson[data-tone="0"]{--lesson-bg:#eb9c52;--lesson-edge:#c07836;--lesson-accent:#9c5e2b;--lesson-text:#292019}
+.lesson[data-tone="1"]{--lesson-bg:#008351;--lesson-edge:#006a41;--lesson-accent:#005c39;--lesson-text:#fff}
+.lesson[data-tone="2"]{--lesson-bg:#048b8c;--lesson-edge:#006b6d;--lesson-accent:#005e60;--lesson-text:#fff}
+.lesson[data-tone="4"]{--lesson-bg:#844c82;--lesson-edge:#713368;--lesson-accent:#602857;--lesson-text:#fff}
+.color-option[data-color="0"]{background:#eb9c52}.color-option[data-color="1"]{background:#008351}.color-option[data-color="2"]{background:#048b8c}.color-option[data-color="4"]{background:#844c82}
+.preview-confirm p{line-height:1.5;margin:12px 0 20px}.preview-confirm .confirm-actions{display:flex;justify-content:flex-end;gap:10px}
+dialog :is(h2,h3,h4,legend,label),.sheet-title,.calendar-title,.calendar-weekdays,.calendar-month-label{color:#303638}
+dialog :is(select,textarea,input:not([type=checkbox]):not([type=range])){background:#edf0e9;color:#303638;border-color:#a0aba1;color-scheme:light}
+.delete-confirmation,.delete-confirm,.confirm-delete,.editor-actions{background:#cfd3cd;color:#303638}

@@ -20,7 +20,7 @@
   function element(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;}
   function motionBusy(busy){document.dispatchEvent(new CustomEvent('blessroom-motion',{detail:busy}));}
   function haptic(){if(window.ritmNative?.haptic)window.ritmNative.haptic();else navigator.vibrate?.(15);}
-  function tone(name){let n=0;for(const char of name.toLowerCase())n=(n*31+char.charCodeAt(0))>>>0;return n%4;}
+  function tone(name){let n=0;for(const char of name.toLowerCase())n=(n*31+char.charCodeAt(0))>>>0;return n%5;}
   function render(){
     cancelHold();const scrollTop=scroller.scrollTop,scrollLeft=scroller.scrollLeft;
     const today=new Date();lastDate=today.toDateString();
@@ -43,7 +43,7 @@
       const items=lessons.filter(item=>item.day===day).sort((a,b)=>a.start-b.start);
       for(const item of items){
         const size=layout.y(item.end)-layout.y(item.start);
-        const card=element('article',`lesson${size<40?' tiny':size<65?' compact':''}`);card.tabIndex=0;card.setAttribute('role','group');card.dataset.id=item.id;card.dataset.tone=item.color===4?0:item.color??tone(item.name);card.style.top=`${layout.y(item.start)+1}px`;card.style.height=`${Math.max(46,size-2)}px`;card.style.minHeight='0';card.setAttribute('aria-label',`${item.name}, ${time(item.start)}–${time(item.end)}. Удерживай для меню действий.`);
+        const card=element('article',`lesson${size<40?' tiny':size<65?' compact':''}`);card.tabIndex=0;card.setAttribute('role','group');card.dataset.id=item.id;card.dataset.tone=item.color??tone(item.name);card.style.top=`${layout.y(item.start)+1}px`;card.style.height=`${Math.max(46,size-2)}px`;card.style.minHeight='0';card.setAttribute('aria-label',`${item.name}, ${time(item.start)}–${time(item.end)}. Удерживай для меню действий.`);
         const timeText=element('span','lesson-time',`${time(item.start)} — ${time(item.end)}`),nameText=element('span','lesson-name',item.name);card.append(nameText,timeText);
         const accessories=element('div','lesson-accessories'),shownDate=dateKey(viewDate);
         const grade=(study.grades||[]).find(g=>g.lessonId===item.id&&g.date===shownDate);
@@ -76,7 +76,7 @@
     cancelHold();setMode('edit');opener=source;editing=item?.id??null;selectedDay=day;error.textContent='';subject.removeAttribute('aria-invalid');start.removeAttribute('aria-invalid');end.removeAttribute('aria-invalid');
     $('editor-day').textContent=fullDays[day];$('editor-title').textContent=item?'Твоё занятие':'Новое занятие';$('save-lesson').firstChild.textContent=item?'Сохранить изменения':'Добавить в расписание ';$('save-lesson').lastElementChild.hidden=Boolean(item);
     subject.value=item?.name??'';start.value=time(item?.start??minute);
-    selectedColor=item?.color===4?0:item?.color??(item?tone(item.name):0);updateColors();
+    selectedColor=item?.color??(item?tone(item.name):0);updateColors();
     const next=lessons.filter(l=>l.day===day&&l.start>minute).sort((a,b)=>a.start-b.start)[0];
     end.value=time(item?.end??Math.min(minute+95,next?.start??1195,1195));
     updateDuration();document.body.style.overflow='hidden';motionBusy(true);editor.showModal();

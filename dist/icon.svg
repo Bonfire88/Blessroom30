@@ -1,1 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192"><rect width="192" height="192" rx="30" fill="#2c2119"/><path d="M32 80h16V64h16V48h16V32h32v16h16v16h16v16h16v16h-16v64H48V96H32Z" fill="#b67e41"/><path d="M48 80h16V64h16V48h32v16h16v16h16v64H48Z" fill="#714824"/><path d="M64 80h64v64H64Z" fill="#3c291b"/><path d="M80 80h32v48H80Z" fill="#f0bc6c"/><path d="M94 80h4v48h-4Zm-14 22h32v4H80Z" fill="#886030"/><path d="M48 144h96v16H48Z" fill="#e5d4b0"/><path d="M144 24h8v8h8v8h-8v8h-8v-8h-8v-8h8Z" fill="#f2e4c6"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Дом Blessroom на снегу">
+<rect width="64" height="64" rx="14" fill="#fff"/>
+<path d="M3 48Q17 41 32 47T61 46V60H3Z" fill="#dce5e6"/>
+<path d="M15 31 32 16 49 31V51H15Z" fill="#ad7e50"/>
+<path d="M32 16 49 31V51H32Z" fill="#8b603b"/>
+<path d="M10 31 32 11 54 31 49 36 32 21 15 36Z" fill="#4a555b"/>
+<path d="M10 30 32 10 54 30 49 31 32 17 15 32Z" fill="#e8eff1"/>
+<path d="M41 14H47V24L41 20Z" fill="#735540"/>
+<rect x="23" y="31" width="18" height="16" rx="2" fill="#ffd48a"/>
+<path d="M32 31V47M23 39H41" stroke="#876039" stroke-width="2"/>
+<path d="M12 51H51L54 55H10Z" fill="#f8fbfc"/>
+<g fill="#b8cbd2"><circle cx="11" cy="13" r="1.5"/><circle cx="52" cy="10" r="1.5"/><circle cx="8" cy="38" r="1.3"/><circle cx="55" cy="41" r="1.5"/><circle cx="23" cy="8" r="1"/><circle cx="56" cy="22" r="1"/></g>
+</svg>
