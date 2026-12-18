@@ -307,3 +307,14 @@ img,svg,canvas{-webkit-user-drag:none;user-drag:none}
 [data-grade-band=unscored].journal-grade,[data-grade-band=unscored].lesson-grade{background:#473726;color:#dfc8a6;border-color:#9b795a88}
 .study-panel input:focus-visible,.study-panel textarea:focus-visible{outline:1px solid #a68049;outline-offset:1px}
 .homework-filter{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;height:46px}.homework-filter select{height:46px;min-height:46px;padding:8px 32px 8px 12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='m1 1 5 5 5-5' stroke='%23c6a37b' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");background-position:right 12px center;background-repeat:no-repeat}.homework-filter .archive-button{display:inline-flex;align-items:center;justify-content:center;align-self:stretch;min-width:58px;height:46px;min-height:46px;margin:0;padding:0 6px;border:0;background:transparent;box-shadow:none;border-radius:0;color:#c4ac8b;font-size:12px;line-height:1;white-space:nowrap;text-align:center}
+
+/* User-selected RAL colors are confined to the timetable. */
+:root[data-grid-theme=ral1013]{--grid-paper:#e9e5ce}
+:root[data-grid-theme=ral1014]{--grid-paper:#ded09f}
+:root[data-grid-theme=ral1015]{--grid-paper:#eadebd}
+:root[data-grid-theme=ral9018]{--grid-paper:#cfd3cd}
+:root[data-grid-theme^=ral] .schedule-section{background:var(--grid-paper);--line:#51462d32;border-color:#91856b}
+:root[data-grid-theme^=ral] .single-day .day-track,:root[data-grid-theme^=ral] .single-day .day-track.weekend,:root[data-grid-theme^=ral] .single-day .time-axis,:root[data-grid-theme^=ral] .single-day .corner,:root[data-grid-theme^=ral] .single-day .day-header,:root[data-grid-theme^=ral] .single-day .day-header.today{background:var(--grid-paper);color:#39372d}
+:root[data-grid-theme^=ral] .single-day .day-name,:root[data-grid-theme^=ral] .single-day .today-label,:root[data-grid-theme^=ral] .single-day .time-label{color:#484334}
+:root[data-grid-theme^=ral] .grid-line{background:#51462d14}:root[data-grid-theme^=ral] .grid-line.major{background:var(--line)}
+.grid-theme-settings{margin-top:24px;padding-top:18px;border-top:1px solid #ad895836}.grid-theme-settings h3{font-size:16px;margin:0 0 12px}.grid-theme-choices{display:grid;gap:8px}.grid-theme-choices button{display:flex;align-items:center;gap:12px;min-height:46px}.grid-theme-choices button[aria-pressed=true]{border-color:#dfb578;box-shadow:inset 0 0 0 1px #dfb578}.grid-theme-swatch{width:28px;height:28px;flex-shrink:0;border-radius:7px;border:1px solid #ffffff40}

@@ -8,6 +8,9 @@
   state.reminders=StudyRules.reminderSettings(state.reminders);
   state.grades=StudyRules.readGrades(state.grades);
   delete state.theme;
+  const gridThemes=[['default','Прежняя',null],['ral1013','Жемчужно-белый','#E9E5CE'],['ral1014','Слоновая кость','#DED09F'],['ral1015','Светлая слоновая кость','#EADEBD'],['ral9018','Папирусно-белый','#CFD3CD']];
+  function applyGridTheme(){if(!gridThemes.some(t=>t[0]===state.gridTheme))state.gridTheme='default';document.documentElement.dataset.gridTheme=state.gridTheme;}
+  applyGridTheme();
   let restoring=false;
   function lessons(){return Schedule.read(native?native.getSchedule():localStorage.getItem('ritm.schedule.v1'));}
   function subjects(){return [...new Set([...lessons().map(l=>l.name),...state.books.map(b=>b.subject),...state.grades.map(g=>g.subject)])].sort((a,b)=>a.localeCompare(b,'ru'));}
@@ -17,7 +20,7 @@
   const callbacks=new Map();
   window.blessroomReply=(id,value,error)=>{const c=callbacks.get(id);if(!c)return;callbacks.delete(id);error?c.reject(new Error(error)):c.resolve(value);};
   function request(action,data={}){return new Promise((resolve,reject)=>{const id=uid();callbacks.set(id,{resolve,reject});window.webkit.messageHandlers.study.postMessage({id,action,...data});});}
-  async function save(){const value=JSON.stringify(state);if(native?.saveStudy)native.saveStudy(value);else localStorage.setItem('blessroom.study.v1',value);document.dispatchEvent(new Event('blessroom-study-changed'));await syncNotifications().catch(report);}
+  async function save(){applyGridTheme();const value=JSON.stringify(state);if(native?.saveStudy)native.saveStudy(value);else localStorage.setItem('blessroom.study.v1',value);document.dispatchEvent(new Event('blessroom-study-changed'));await syncNotifications().catch(report);}
   let notificationQueue=Promise.resolve();
   function syncNotifications(){if(!native)return Promise.resolve();const data={enabled:state.notifications,requests:state.notifications?StudyRules.notificationPlan(state.homework,lessons(),state.reminders):[]};const result=notificationQueue.catch(()=>{}).then(()=>request('notifications',data));notificationQueue=result;return result;}
   async function database(){if(db)return db;db=await new Promise((resolve,reject)=>{const r=indexedDB.open('blessroom-files',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});return db;}
@@ -137,6 +140,8 @@
     const quiet=preference('quietLessons','Не присылать напоминания во время занятий');quiet.onchange=()=>{state.reminders.quietLessons=quiet.checked;save().catch(report);};
     const messageLabel=el('label','Текст уведомления','field-label'),message=el('textarea');message.id='reminder-message';messageLabel.htmlFor=message.id;message.rows=3;message.maxLength=1000;message.placeholder='Свой текст напоминания';message.value=state.reminders.customText;message.onchange=()=>{state.reminders.customText=message.value;save().catch(report);};options.append(messageLabel,message);body.append(options);
     toggle.onchange=async()=>{try{if(toggle.checked){if(!native)throw new Error('Напоминания доступны в iOS-приложении.');if(!await request('authorize'))throw new Error('Разреши уведомления в настройках iPhone → Blessroom.');}state.notifications=toggle.checked;await save();options.disabled=!state.notifications;}catch(e){toggle.checked=state.notifications;report(e);}};
+    const themes=el('section',undefined,'grid-theme-settings');themes.append(el('h3','Цвет сетки расписания'));const choices=el('div',undefined,'grid-theme-choices');
+    for(const [value,name,color] of gridThemes){const choice=button('',async()=>{state.gridTheme=value;await save();for(const b of choices.children)b.setAttribute('aria-pressed',String(b.dataset.theme===value));});choice.dataset.theme=value;choice.setAttribute('aria-pressed',String(state.gridTheme===value));const swatch=el('span',undefined,'grid-theme-swatch');swatch.style.background=color||'#30231a';choice.append(swatch,el('span',name));choices.append(choice);}themes.append(choices);body.append(themes);
     const transfer=el('div',undefined,'settings-transfer');transfer.append(button('Импорт',importBackup),button('Экспорт',showExport));body.append(transfer);
   }
   function bytesToBase64(bytes){let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary);}
@@ -162,8 +167,8 @@
       report({message:'Восстановление…'});const metadata=new Map([...m.homework.flatMap(h=>h.files),...m.books].map(f=>[f.id,f])),ids=new Map();
       for(const entry of m.fileEntries){const original=metadata.get(entry.id);if(!original)continue;const content=archive[entry.path];let record;if(native)record=await request('write',{name:original.name,base64:bytesToBase64(content)});else{record={id:uid(),name:original.name};await stored('put',record.id,new Blob([content],{type:original.type||'application/octet-stream'}));}created.push(record);ids.set(entry.id,record.id);}
       const remap=f=>({...f,id:ids.get(f.id)}),homework=m.homework.map(h=>({...h,files:h.files.map(remap)}));
-      const previous=state;const next=m.scope==='all'?{homework,books:m.books.map(remap),grades:m.grades,librarySubjects:m.librarySubjects,notifications:m.settings.notifications,reminders:m.settings.reminders}:{...state,homework};
-      const json=JSON.stringify(next);if(native?.saveStudy)native.saveStudy(json);else localStorage.setItem('blessroom.study.v1',json);state=next;
+      const previous=state;const next=m.scope==='all'?{homework,books:m.books.map(remap),grades:m.grades,librarySubjects:m.librarySubjects,notifications:m.settings.notifications,reminders:m.settings.reminders,gridTheme:m.settings.gridTheme}:{...state,homework};
+      const json=JSON.stringify(next);if(native?.saveStudy)native.saveStudy(json);else localStorage.setItem('blessroom.study.v1',json);state=next;applyGridTheme();
       restoring=true;try{document.dispatchEvent(new CustomEvent('blessroom-import-schedule',{detail:m.lessons}));}finally{restoring=false;}committed=true;
       if(m.scope==='all'){if(native?.saveLayout)native.saveLayout(m.settings.layout);else localStorage.setItem('blessroom.layout.v1',m.settings.layout);if(state.notifications&&native)await request('authorize');}
       await syncNotifications().catch(report);

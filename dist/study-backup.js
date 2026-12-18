@@ -14,13 +14,13 @@
     if(m.scope==='all'){
       if(!Array.isArray(m.books)||m.books.length>2000||!Array.isArray(m.librarySubjects)||!m.librarySubjects.every(n=>validText(n,80)))throw new Error('Некорректная библиотека.');
       books=m.books.map(b=>{const f=file(b);if(!validText(b.subject,80))throw new Error('Некорректный предмет.');return {...f,subject:b.subject,...(Number.isFinite(b.font)?{font:Math.max(12,Math.min(36,b.font))}:{}),...(Number.isInteger(b.position?.bookPage)&&b.position.bookPage>=0?{position:{bookPage:b.position.bookPage}}:{})};});librarySubjects=[...new Set(m.librarySubjects)];
-      grades=rules.readGrades(m.grades,true);settings={notifications:m.settings?.notifications===true,reminders:rules.reminderSettings(m.settings?.reminders),layout:m.settings?.layout==='name-first'?'name-first':'time-first'};
+      grades=rules.readGrades(m.grades,true);settings={gridTheme:['ral1013','ral1014','ral1015','ral9018'].includes(m.settings?.gridTheme)?m.settings.gridTheme:'default',notifications:m.settings?.notifications===true,reminders:rules.reminderSettings(m.settings?.reminders),layout:m.settings?.layout==='name-first'?'name-first':'time-first'};
     }
     return {scope:m.scope,lessons,homework,books,grades,librarySubjects,settings,fileEntries:[...files.values()]};
   }
   async function create(scope,lessons,state,layout,readFile){
     const selected=[...state.homework.flatMap(h=>h.files),...(scope==='all'?state.books:[])],files=[...new Map(selected.map(f=>[f.id,f])).values()];
-    const manifest={format:'blessroom.backup',version:2,scope,createdAt:new Date().toISOString(),lessons,homework:state.homework,fileEntries:files.map((f,i)=>({id:f.id,path:`files/${i}`})),...(scope==='all'?{books:state.books,grades:state.grades||[],librarySubjects:state.librarySubjects,settings:{notifications:state.notifications,reminders:state.reminders,layout}}:{})};
+    const manifest={format:'blessroom.backup',version:2,scope,createdAt:new Date().toISOString(),lessons,homework:state.homework,fileEntries:files.map((f,i)=>({id:f.id,path:`files/${i}`})),...(scope==='all'?{books:state.books,grades:state.grades||[],librarySubjects:state.librarySubjects,settings:{gridTheme:state.gridTheme,notifications:state.notifications,reminders:state.reminders,layout}}:{})};
     const entries={'manifest.json':zip.strToU8(JSON.stringify(manifest))};let size=0;
     for(const f of manifest.fileEntries){const bytes=await readFile(f.id);size+=bytes.length;if(size>512*1024*1024)throw new Error('Размер вложений превышает 512 МБ.');entries[f.path]=bytes;}
     return new Promise((resolve,reject)=>zip.zip(entries,{level:1},(error,bytes)=>error?reject(error):resolve(bytes)));
