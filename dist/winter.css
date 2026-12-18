@@ -328,3 +328,4 @@ img,svg,canvas{-webkit-user-drag:none;user-drag:none}
 .lesson[data-tone="2"]{--lesson-bg:#6093ac;--lesson-edge:#46788f;--lesson-accent:#30596d;--lesson-text:#111f26}
 .lesson[data-tone="3"]{--lesson-bg:#cf6955;--lesson-edge:#ab503d;--lesson-accent:#7a3526;--lesson-text:#24120d}
 .color-option[data-color="0"]{background:#806440}.color-option[data-color="1"]{background:#114232}.color-option[data-color="2"]{background:#6093ac}.color-option[data-color="3"]{background:#cf6955}
+.day-navigation .date-button #week-range,.day-navigation .date-button svg{color:#303638}
