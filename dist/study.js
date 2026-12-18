@@ -9,15 +9,13 @@
   state.reminders=StudyRules.reminderSettings(state.reminders);
   state.grades=StudyRules.readGrades(state.grades);
   delete state.theme;
-  const gridThemes=[['default','Прежняя',null],['ral1013','Жемчужно-белый','#E9E5CE'],['ral1014','Слоновая кость','#DED09F'],['ral1015','Светлая слоновая кость','#EADEBD'],['ral9018','Папирусно-белый','#CFD3CD']];
-  function applyGridTheme(){if(!gridThemes.some(t=>t[0]===state.gridTheme))state.gridTheme='default';document.documentElement.dataset.gridTheme=state.gridTheme;}
-  if(state.paletteVersion!==21){state.gridTheme='ral1013';state.paletteVersion=21;}
+  function applyGridTheme(){state.gridTheme='ral1013';document.documentElement.dataset.gridTheme='ral1013';}
   applyGridTheme();
   let restoring=false;
   function lessons(){return Schedule.read(native?native.getSchedule():localStorage.getItem('ritm.schedule.v1'));}
   function subjects(){return [...new Set([...lessons().map(l=>l.name),...state.books.map(b=>b.subject),...state.grades.map(g=>g.subject)])].sort((a,b)=>a.localeCompare(b,'ru'));}
   function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
-  function button(text,fn){const b=el('button',text,'study-button');b.type='button';b.onclick=()=>Promise.resolve().then(fn).catch(report);return b;}
+  function button(text,fn){const b=el('button',text,'study-button');b.type='button';if(text==='×'){b.classList.add('close-button');b.setAttribute('aria-label','Закрыть');}b.onclick=()=>Promise.resolve().then(fn).catch(report);return b;}
   function report(e){const message=e?.message||String(e);$('study-status').textContent=message;const status=document.querySelector('.compact-dialog[open] .compact-status');if(status)status.textContent=message;}
   const callbacks=new Map();
   window.blessroomReply=(id,value,error)=>{const c=callbacks.get(id);if(!c)return;callbacks.delete(id);error?c.reject(new Error(error)):c.resolve(value);};
@@ -91,7 +89,7 @@
   function gradeEditor(lesson,date){
     const existing=state.grades.find(g=>g.lessonId===lesson.id&&g.date===date),journalOpen=$('study-panel').open&&$('study-title').textContent==='Журнал оценок';
     const dialog=el('dialog',undefined,'compact-dialog grade-dialog');dialog.setAttribute('aria-label','Оценка за урок');
-    const heading=el('div',undefined,'study-heading'),close=button('×',()=>dialog.close());close.setAttribute('aria-label','Закрыть оценку');heading.append(el('h2','Оценка'),close);
+    const heading=el('div',undefined,'study-heading'),close=button('×',()=>dialog.close());close.classList.add('close-button');close.setAttribute('aria-label','Закрыть оценку');heading.append(el('h2','Оценка'),close);
     const label=el('p',`${lesson.name}, ${dayLabel(date)}, ${Schedule.time(lesson.start)}`,'study-muted'),form=el('form'),input=el('input');input.type='number';input.id='grade-value';input.min='0';input.max='100';input.step='any';input.inputMode='decimal';input.placeholder='От 0 до 100';input.value=existing?.value||'';input.setAttribute('aria-label','Оценка');input.autocomplete='off';
     const quick=el('div',undefined,'grade-quick');for(const value of ['60','70','80','90','100'])quick.append(button(value,()=>{input.value=value;input.focus();}));
     const commentLabel=el('label','Комментарий','field-label'),comment=el('textarea');comment.id='grade-comment';commentLabel.htmlFor=comment.id;comment.rows=3;comment.maxLength=2000;comment.placeholder='Комментарий к оценке';comment.value=existing?.comment||'';
@@ -142,8 +140,6 @@
     const quiet=preference('quietLessons','Не присылать напоминания во время занятий');quiet.onchange=()=>{state.reminders.quietLessons=quiet.checked;save().catch(report);};
     const messageLabel=el('label','Текст уведомления','field-label'),message=el('textarea');message.id='reminder-message';messageLabel.htmlFor=message.id;message.rows=3;message.maxLength=1000;message.placeholder='Свой текст напоминания';message.value=state.reminders.customText;message.onchange=()=>{state.reminders.customText=message.value;save().catch(report);};options.append(messageLabel,message);body.append(options);
     toggle.onchange=async()=>{try{if(toggle.checked){if(!native)throw new Error('Напоминания доступны в iOS-приложении.');if(!await request('authorize'))throw new Error('Разреши уведомления в настройках iPhone → Blessroom.');}state.notifications=toggle.checked;await save();options.disabled=!state.notifications;}catch(e){toggle.checked=state.notifications;report(e);}};
-    const themes=el('section',undefined,'grid-theme-settings');themes.append(el('h3','Цвет сетки расписания'));const choices=el('div',undefined,'grid-theme-choices');
-    for(const [value,name,color] of gridThemes){const choice=button('',async()=>{state.gridTheme=value;await save();for(const b of choices.children)b.setAttribute('aria-pressed',String(b.dataset.theme===value));});choice.dataset.theme=value;choice.setAttribute('aria-pressed',String(state.gridTheme===value));const swatch=el('span',undefined,'grid-theme-swatch');swatch.style.background=color||'#30231a';choice.append(swatch,el('span',name));choices.append(choice);}themes.append(choices);body.append(themes);
     const transfer=el('div',undefined,'settings-transfer');transfer.append(button('Импорт',importBackup),button('Экспорт',showExport));body.append(transfer);
   }
   function bytesToBase64(bytes){let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary);}

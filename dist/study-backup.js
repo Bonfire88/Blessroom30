@@ -14,7 +14,7 @@
     if(m.scope==='all'){
       if(!Array.isArray(m.books)||m.books.length>2000||!Array.isArray(m.librarySubjects)||!m.librarySubjects.every(n=>validText(n,80)))throw new Error('Некорректная библиотека.');
       books=m.books.map(b=>{const f=file(b);if(!validText(b.subject,80))throw new Error('Некорректный предмет.');return {...f,subject:b.subject,...(Number.isFinite(b.font)?{font:Math.max(12,Math.min(36,b.font))}:{}),...(Number.isInteger(b.position?.bookPage)&&b.position.bookPage>=0?{position:{bookPage:b.position.bookPage}}:{})};});librarySubjects=[...new Set(m.librarySubjects)];
-      grades=rules.readGrades(m.grades,true);settings={gridTheme:['ral1013','ral1014','ral1015','ral9018'].includes(m.settings?.gridTheme)?m.settings.gridTheme:'default',notifications:m.settings?.notifications===true,reminders:rules.reminderSettings(m.settings?.reminders),layout:m.settings?.layout==='name-first'?'name-first':'time-first'};
+      grades=rules.readGrades(m.grades,true);settings={gridTheme:'ral1013',notifications:m.settings?.notifications===true,reminders:rules.reminderSettings(m.settings?.reminders),layout:m.settings?.layout==='name-first'?'name-first':'time-first'};
     }
     return {scope:m.scope,lessons,homework,books,grades,librarySubjects,settings,fileEntries:[...files.values()]};
   }

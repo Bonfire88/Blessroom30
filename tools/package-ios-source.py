@@ -8,7 +8,7 @@ import sys
 root = Path(__file__).resolve().parents[1]
 destination = root.parent / "Blessroom-iOS-source.zip"
 folders = ("dist", "ios", "tests", ".github")
-files = [root / name for name in ("README.md", "package.json", ".gitignore", ".gitattributes", "server.cjs", "tools/package-ios-source.py", "tools/build-blessroom-icons.ps1")]
+files = [root / name for name in ("README.md", "package.json", ".gitignore", ".gitattributes", "server.cjs", "tools/package-ios-source.py", "tools/build-blessroom-icons.ps1", "tools/check-v23.cjs")]
 for folder in folders:
     files.extend(p for p in (root / folder).rglob("*") if p.is_file()
                  and not any(part in ("build", "web", "xcuserdata", "__pycache__", "assets")
