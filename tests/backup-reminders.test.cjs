@@ -8,6 +8,12 @@ test('grade records are tied to an exact occurrence and reject impossible dates'
  const {readGrades}=require('../dist/study-rules.js'),grade={id:'g1',lessonId:'l',subject:'Математика',date:'2026-12-13',start:600,value:'5'};
  assert.equal(readGrades([grade,{...grade,id:'g2',date:'2026-12-20',value:'10'}],true).length,2);assert.throws(()=>readGrades([{...grade,date:'2026-02-30'}],true));assert.throws(()=>readGrades([grade,{...grade,id:'g2'}],true));
 });
+test('hundred-point scores use inclusive thresholds and preserve comments',()=>{
+ const {gradeScore,gradeBand,readGrades}=require('../dist/study-rules.js');
+ for(const [value,band] of [[0,'low'],[69.9,'low'],[70,'mid'],[89.9,'mid'],[90,'high'],[100,'high']]){assert.equal(gradeScore(value),value);assert.equal(gradeBand(value),band);}
+ for(const invalid of ['',-1,101,'A','NaN'])assert.equal(gradeScore(invalid),null);
+ const grade={id:'g',lessonId:'l',subject:'Математика',date:'2026-12-13',start:600,value:'95',comment:'Отличная работа, разобрать задачу 4'};assert.equal(readGrades([grade],true)[0].comment,grade.comment);
+});
 test('links are extracted once into a safe separate block',()=>{
  const result=splitLinks('Решить задачи\nhttps://example.com/test.\nФайл www.example.org/a\nhttps://example.com/test');
  assert.equal(result.links.length,2);assert.deepEqual(result.links.map(l=>l.url),['https://example.com/test','https://www.example.org/a']);assert.doesNotMatch(result.text,/https:\/\/|www\./);assert.match(result.text,/Решить задачи/);
@@ -29,9 +35,9 @@ test('late reminder tokens stay stable across refreshes',()=>{
 test('full backup round trip includes binary attachments, textbooks and settings',async()=>{
  const file={id:'photo',name:'photo.png',type:'image/png',photo:true},book={id:'book',name:'book.pdf',subject:'Математика',position:{bookPage:5}};
  const lesson={id:'l',name:'Математика',day:0,start:540,end:585,color:2},homework=[{id:'hw',lessonId:'l',subject:'Математика',text:'Задачи https://example.com',files:[file],date:new Date(2026,11,16,10).toISOString(),done:false}];
- const state={homework,books:[book],grades:[{id:'g1',lessonId:'l',subject:'Математика',date:'2026-12-13',start:540,value:'5'}],theme:'deep-forest',librarySubjects:['Математика'],notifications:true,reminders:{leadValue:3,repeatEnabled:true,repeatValue:4,repeatUnit:'hour',quietLessons:true,customText:'Авторский текст'}};
+ const state={homework,books:[book],grades:[{id:'g1',lessonId:'l',subject:'Математика',date:'2026-12-13',start:540,value:'95',comment:'Комментарий к работе'}],theme:'deep-forest',librarySubjects:['Математика'],notifications:true,reminders:{leadValue:3,repeatEnabled:true,repeatValue:4,repeatUnit:'hour',quietLessons:true,customText:'Авторский текст'}};
  const source=new Map([['photo',new Uint8Array([0,255,128,1])],['book',new Uint8Array([37,80,68,70])]]);
- for(const scope of ['homework','all']){const bytes=await Backup.create(scope,[lesson],state,'name-first',async id=>source.get(id));const {manifest:m,archive}=Backup.open(bytes);assert.deepEqual(m.lessons,[lesson]);assert.equal(m.homework[0].files[0].name,'photo.png');assert.deepEqual(archive[m.fileEntries[0].path],source.get('photo'));if(scope==='all'){assert.equal(m.books[0].position.bookPage,5);assert.equal(m.settings.notifications,true);assert.equal(m.settings.reminders.repeatValue,4);assert.equal(m.settings.layout,'name-first');assert.equal(m.settings.theme,undefined);assert.equal(m.grades[0].value,'5');assert.equal(m.settings.reminders.customText,'Авторский текст');}else assert.equal(m.books.length,0);}
+ for(const scope of ['homework','all']){const bytes=await Backup.create(scope,[lesson],state,'name-first',async id=>source.get(id));const {manifest:m,archive}=Backup.open(bytes);assert.deepEqual(m.lessons,[lesson]);assert.equal(m.homework[0].files[0].name,'photo.png');assert.deepEqual(archive[m.fileEntries[0].path],source.get('photo'));if(scope==='all'){assert.equal(m.books[0].position.bookPage,5);assert.equal(m.settings.notifications,true);assert.equal(m.settings.reminders.repeatValue,4);assert.equal(m.settings.layout,'name-first');assert.equal(m.settings.theme,undefined);assert.equal(m.grades[0].value,'95');assert.equal(m.grades[0].comment,'Комментарий к работе');assert.equal(m.settings.reminders.customText,'Авторский текст');}else assert.equal(m.books.length,0);}
 });
 test('backup rejects missing media before any import can change live data',async()=>{
  const manifest={format:'blessroom.backup',version:2,scope:'homework',lessons:[],homework:[],fileEntries:[{id:'missing',path:'files/0'}]};const bytes=zip.zipSync({'manifest.json':zip.strToU8(JSON.stringify(manifest))});assert.throws(()=>Backup.open(bytes),/отсутствует файл/);

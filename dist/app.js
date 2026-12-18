@@ -48,7 +48,7 @@
         const accessories=element('div','lesson-accessories'),shownDate=dateKey(viewDate);
         const grade=(study.grades||[]).find(g=>g.lessonId===item.id&&g.date===shownDate);
         function accessory(label,text,action){const b=element('button','lesson-accessory',text);b.type='button';b.setAttribute('aria-label',label);for(const type of ['pointerdown','keydown'])b.addEventListener(type,event=>event.stopPropagation());b.onclick=event=>{event.stopPropagation();cancelHold();action();};accessories.append(b);return b;}
-        if(grade)accessory(`Оценка ${grade.value}: ${item.name}`,grade.value,()=>document.dispatchEvent(new CustomEvent('blessroom-edit-grade',{detail:{lesson:item,date:shownDate}}))).classList.add('lesson-grade');
+        if(grade){const badge=accessory(`Оценка ${grade.value}: ${item.name}`,grade.value,()=>document.dispatchEvent(new CustomEvent('blessroom-edit-grade',{detail:{lesson:item,date:shownDate}})));badge.classList.add('lesson-grade');badge.dataset.gradeBand=StudyRules.gradeBand(grade.value);badge.title=grade.comment||`Оценка ${grade.value}`;}
         const homework=(study.homework||[]).filter(h=>dateKey(new Date(h.date))===shownDate&&(h.lessonId===item.id||h.subject===item.name&&new Date(h.date).getHours()*60+new Date(h.date).getMinutes()===item.start));
         if(homework.length)accessory(`Посмотреть ДЗ: ${item.name}`,'Д/з',()=>document.dispatchEvent(new CustomEvent('blessroom-view-homework',{detail:{ids:homework.map(h=>h.id),date:shownDate}}))).classList.add('lesson-homework');
         if(accessories.children.length){card.classList.add('has-accessories');card.append(accessories);}
@@ -89,12 +89,12 @@
   function openActions(item,source){
     cancelHold();contextItem=item;opener=source;suppressClickUntil=Date.now()+120;
     $('context-buttons').hidden=false;$('context-days').hidden=true;$('context-error').textContent='';
-    $('context-title').textContent=`${item.name} · ${time(item.start)}–${time(item.end)}`;
-    const rect=source.getBoundingClientRect();contextMenu.showModal();
+    $('context-title').textContent=`${item.name}, ${time(item.start)}–${time(item.end)}`;
+    const rect=source.getBoundingClientRect();contextMenu.showModal();contextMenu.tabIndex=-1;contextMenu.focus({preventScroll:true});
     contextDismissUntil=Date.now()+120;document.addEventListener('pointerup',()=>{contextDismissUntil=Date.now()+120;},{once:true});
-    const width=contextMenu.offsetWidth,height=contextMenu.offsetHeight;
+    const width=contextMenu.offsetWidth,height=contextMenu.offsetHeight,shell=getComputedStyle(document.querySelector('.app-shell')),safeTop=Math.max(12,parseFloat(shell.paddingTop)+8),safeBottom=Math.max(12,parseFloat(shell.paddingBottom)+8);
     contextMenu.style.left=`${Math.max(10,Math.min(innerWidth-width-10,rect.right-width))}px`;
-    contextMenu.style.top=`${Math.max(10,Math.min(innerHeight-height-10,rect.bottom+6))}px`;
+    contextMenu.style.top=`${Math.max(safeTop,Math.min(innerHeight-height-safeBottom,rect.bottom+6))}px`;
     motionBusy(true);haptic();
   }
   contextMenu.addEventListener('click',event=>{if(event.target===contextMenu&&Date.now()>contextDismissUntil){const r=contextMenu.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeContext();}});

@@ -27,7 +27,7 @@
     function advance(date,value,unit){const next=new Date(date);if(unit==='day')next.setDate(next.getDate()+value);else next.setHours(next.getHours()+value);return next;}
     function outsideClass(value){let date=new Date(value);if(!p.quietLessons)return date;for(let i=0;i<lessons.length+1;i++){const minute=date.getHours()*60+date.getMinutes(),day=(date.getDay()+6)%7,l=lessons.find(l=>l.day===day&&l.start<=minute&&minute<l.end);if(!l)return date;date.setHours(Math.floor(l.end/60),l.end%60,0,0);}return date;}
     for(const h of homework){if(h.done)continue;const due=new Date(h.date);if(!Number.isFinite(+due)||due<=now)continue;const first=p.leadEnabled?advance(due,-p.leadValue,p.leadUnit):due,lateToken=`${h.id}:${h.date}:${p.leadEnabled?p.leadValue+p.leadUnit:'start'}:late`;
-      function add(date,immediate=false){const fire=outsideClass(date);if(fire>due||fire<=now)return;const token=immediate?lateToken:`${h.id}:${h.date}:${fire.toISOString()}`;if(seen.has(token))return;seen.add(token);requests.push({id:token,date:fire.toISOString(),title:'Blessroom',body:p.customText.trim()||h.subject+' · '+(h.text||'Открой задание и вложения'),immediate,token,lateToken});}
+      function add(date,immediate=false){const fire=outsideClass(date);if(fire>due||fire<=now)return;const token=immediate?lateToken:`${h.id}:${h.date}:${fire.toISOString()}`;if(seen.has(token))return;seen.add(token);requests.push({id:token,date:fire.toISOString(),title:'Blessroom',body:p.customText.trim()||h.subject+', '+(h.text||'Открой задание и вложения'),immediate,token,lateToken});}
       if(first<=now)add(new Date(+now+1500),true);else add(first);
       if(p.repeatEnabled){let fire=advance(first,p.repeatValue,p.repeatUnit);let guard=0;while(fire<=now&&guard++<1000)fire=advance(fire,p.repeatValue,p.repeatUnit);for(let i=0;fire<=due&&i<1000;i++,fire=advance(fire,p.repeatValue,p.repeatUnit))add(fire);}
     }
@@ -38,9 +38,11 @@
     const result=[],ids=new Set(),dates=new Set();
     for(const g of value){const date=typeof g?.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(g.date)?new Date(g.date+'T12:00:00'):null,key=g?.lessonId+':'+g?.date;
       const valid=g&&typeof g.id==='string'&&g.id.length>0&&g.id.length<180&&typeof g.lessonId==='string'&&g.lessonId.length>0&&g.lessonId.length<100&&typeof g.subject==='string'&&g.subject.trim().length>0&&g.subject.length<=80&&typeof g.value==='string'&&g.value.trim().length>0&&g.value.length<=12&&Number.isInteger(g.start)&&g.start>=0&&g.start<1440&&date&&Number.isFinite(+date)&&date.getFullYear()===Number(g.date.slice(0,4))&&date.getMonth()+1===Number(g.date.slice(5,7))&&date.getDate()===Number(g.date.slice(8,10))&&!ids.has(g.id)&&!dates.has(key)&&result.length<10000;
-      if(!valid){if(strict)throw new Error('В журнале есть некорректная оценка.');continue;}ids.add(g.id);dates.add(key);result.push({id:g.id,lessonId:g.lessonId,subject:g.subject.trim(),date:g.date,start:g.start,value:g.value.trim()});
+      if(!valid||g.comment!==undefined&&(typeof g.comment!=='string'||g.comment.length>2000)){if(strict)throw new Error('В журнале есть некорректная оценка.');continue;}ids.add(g.id);dates.add(key);result.push({id:g.id,lessonId:g.lessonId,subject:g.subject.trim(),date:g.date,start:g.start,value:g.value.trim(),...(g.comment?{comment:g.comment}:{})});
     }return result;
   }
-  const api={nextLesson,reminderDate,pageMarks,importSchedule,defaultReminders,reminderSettings,splitLinks,notificationPlan,readGrades};
+  function gradeScore(value){const text=String(value??'').trim().replace(',','.');if(!text)return null;const score=Number(text);return Number.isFinite(score)&&score>=0&&score<=100?score:null;}
+  function gradeBand(value){const score=gradeScore(value);return score===null?'unscored':score>=90?'high':score>=70?'mid':'low';}
+  const api={nextLesson,reminderDate,pageMarks,importSchedule,defaultReminders,reminderSettings,splitLinks,notificationPlan,readGrades,gradeScore,gradeBand};
   if(typeof module!=='undefined')module.exports=api;else root.StudyRules=api;
 })(typeof window==='undefined'?globalThis:window);
