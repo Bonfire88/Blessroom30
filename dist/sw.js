@@ -1,4 +1,4 @@
-const CACHE='blessroom-static-v25-winter';
+const CACHE='blessroom-static-v26-winter';
 const ASSETS=['./','./index.html','./winter.css','./schedule.js','./app.js','./atmosphere.js','./study.js','./study-rules.js','./study-backup.js','./fonts/Cormorant.ttf','./vendor/fflate.js','./icon.svg','./icon-192.png','./icon-512.png','./manifest.webmanifest'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>(key.startsWith('ritm-static-')||key.startsWith('blessroom-static-'))&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});

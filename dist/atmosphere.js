@@ -10,16 +10,16 @@
     const scale=Math.min(devicePixelRatio||1,1.5);
     canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
     context.setTransform(scale,0,0,scale,0,0);
-    flakes=Array.from({length:width<600?23:48},()=>({x:Math.random()*width,y:Math.random()*height,size:Math.random()<.8?1.5:2.5,speed:9+Math.random()*18,drift:Math.random()*Math.PI*2,opacity:.12+Math.random()*.42}));
+    flakes=Array.from({length:width<600?65:120},()=>({x:Math.random()*width,y:Math.random()*height,size:Math.random()<.75?2:3,speed:24+Math.random()*38,drift:Math.random()*Math.PI*2,opacity:.3+Math.random()*.5}));
   }
   function draw(now){
     frame=requestAnimationFrame(draw);
     const dt=last?Math.min((now-last)/1000,.08):0;last=now;
     context.clearRect(0,0,width,height);
     for(const flake of flakes){
-      flake.y+=flake.speed*dt;flake.x+=Math.sin(now/5000+flake.drift)*5*dt;
+      flake.y+=flake.speed*dt;flake.x+=Math.sin(now/3500+flake.drift)*12*dt;
       if(flake.y>height+3){flake.y=-3;flake.x=Math.random()*width;}
-      context.fillStyle=`rgba(255,239,208,${flake.opacity})`;
+      context.fillStyle=`rgba(248,250,252,${flake.opacity})`;
       context.fillRect(Math.round(flake.x),Math.round(flake.y),flake.size,flake.size);
     }
   }

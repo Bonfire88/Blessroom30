@@ -10,6 +10,7 @@
   delete state.theme;
   const gridThemes=[['default','Прежняя',null],['ral1013','Жемчужно-белый','#E9E5CE'],['ral1014','Слоновая кость','#DED09F'],['ral1015','Светлая слоновая кость','#EADEBD'],['ral9018','Папирусно-белый','#CFD3CD']];
   function applyGridTheme(){if(!gridThemes.some(t=>t[0]===state.gridTheme))state.gridTheme='default';document.documentElement.dataset.gridTheme=state.gridTheme;}
+  if(state.paletteVersion!==21){state.gridTheme='ral1013';state.paletteVersion=21;}
   applyGridTheme();
   let restoring=false;
   function lessons(){return Schedule.read(native?native.getSchedule():localStorage.getItem('ritm.schedule.v1'));}
